@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V32 is a failed capture experiment.** Use [V31](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v31) for camera-only testing or [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27) for live LCD output.
+> **V33 measured 29.96 FPS in camera-only mode at 12 MHz requested XCLK.** For live LCD output, use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -67,6 +67,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V30 | 240 | 1 | 240 × 240 | Camera only with gap logging | 25.01 | None observed |
 | V31 | 240 | 1 | 240 × 240 | Camera only, gap logging at 24 MHz | 29.81 | VSYNC |
 | V32 | 240 | 0 | 240 × 240 | Camera only, 14 MHz XCLK requested | N/A | FB-SIZE, timeout |
+| V33 | 240 | 0 | 240 × 240 | Camera only, 12 MHz XCLK requested | 29.96 | VSYNC |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -91,7 +92,7 @@ In V14, display output took 13.29 ms longer and the camera wait fell by 53.59 ms
 
 ## Hardware and wiring
 
-The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V28, 20 MHz in V29 and V30, 24 MHz in V31 and 14 MHz in V32, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
+The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V28, 20 MHz in V29 and V30, 24 MHz in V31, 14 MHz in V32 and 12 MHz in V33, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
 
 | LCD signal | ESP32 GPIO |
 |---|---:|
@@ -299,6 +300,12 @@ Gap end times reset each window. Within-window spacings were 1.901, 6.869 and 8.
 ### V32 · Incomplete frames at 14 MHz requested XCLK and CLKRC 0
 
 ELF prefix 5cc67e15e. The [diagnostic counts](results/v32-diagnostic.csv) cover the supplied boot excerpt through the first timeout at 5 s. All 137 size warnings reported 111,360 bytes instead of 115,200. The shortfall of 3,840 bytes equals eight RGB565 rows, matching the configured lines per DMA half-buffer. This does not identify the cause. The driver excludes short frames from its delivery queue. No benchmark window completed in the excerpt, so valid FPS are unknown.
+
+### V33 · Control run with CLKRC 0
+
+Reducing requested XCLK from 14 to 12 MHz while keeping CLKRC at 0 yielded [1,798 valid frames in 60.020 s](results/v33-camera.csv). Each window had [one gap over 50 ms](results/v33-gaps.csv), for two in 1,796 intervals (0.11%). One EV-VSYNC-OVF appeared before the first result. Neither window reported application errors. The excerpt contains no firmware hash.
+
+V31 requested 24 MHz with CLKRC 1, giving the same nominal 12 MHz internal clock. Both runs approached 30 FPS. The short V33 run shows capture can work with CLKRC 0 but cannot establish a stable upper limit or explain V32.
 
 ## Reproduce the V13–V14 comparison
 
