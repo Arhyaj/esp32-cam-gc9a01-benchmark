@@ -2,7 +2,7 @@
 
 ¿Cuánto tarda la ESP32 en capturar una imagen, recortarla y enviarla a una pantalla SPI? Este proyecto compara dos formas de transferir vídeo RGB565 en una ESP32 clásica de dos núcleos.
 
-> **V17 repite un patrón de cuatro filas en SRAM.** Para ver vídeo real, cambia INTERNAL_MEMORY_TEST y SYNTHETIC_IMAGE a false en [display_config.hpp](Bsp/display_config.hpp). Para reproducir la mejor configuración secuencial usa [v14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14).
+> **V18 repite un patrón de cuatro filas en PSRAM.** Para ver vídeo real, cambia INTERNAL_MEMORY_TEST y SYNTHETIC_IMAGE a false en [display_config.hpp](Bsp/display_config.hpp). Para reproducir la mejor configuración secuencial usa [v14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14).
 
 **Mejor resultado con vídeo real en pantalla — 24,94 FPS** en modo secuencial (V9 y V14). Al solapar copia y DMA (V10), la salida se redujo de 38,28 a 25,01 ms por imagen, pero el sistema entregó 12,51 FPS y aparecieron desbordamientos continuos en la cámara. Optimizar una etapa puede reducir el rendimiento del conjunto.
 
@@ -52,6 +52,7 @@ Medias de los FPS impresos por el firmware. Cada fila del [CSV](results/measurem
 | V15 | 240 | 1 | QVGA | Doble búfer, 4 filas | 12,51 | EOF continuo |
 | V16 | 240 | 1 | QVGA | Doble búfer, 4 filas, blanco sintético | 25,01 | Sin avisos de cámara visibles |
 | V17 | 240 | 1 | QVGA | Doble búfer, patrón en SRAM | 24,93 | VSYNC |
+| V18 | 240 | 1 | QVGA | Doble búfer, patrón en PSRAM | 24,94 | VSYNC |
 
 QVGA corresponde a 320 × 240 y QQVGA a 160 × 120. Los ensayos QQVGA usaron una validación de tamaño específica y la pantalla desactivada. El código actual requiere QVGA. Las versiones V1–V12 identifican ensayos históricos. La etiqueta [v13](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) conserva la configuración de doble búfer de 8 filas.
 
@@ -115,7 +116,7 @@ idf.py -p COM5 monitor
 
 ## Prueba de recorte en PC
 
-La prueba de recorte de test.cpp corresponde a V15. En V17 falta adaptar la llamada al nuevo parámetro de stream240 y la referencia al patrón. Para ejecutar la prueba original en una copia de V15 con GCC y PowerShell usa los siguientes comandos.
+La prueba de recorte de test.cpp corresponde a V15. Desde V17 falta adaptar la llamada al nuevo parámetro de stream240 y la referencia al patrón. Para ejecutar la prueba original en una copia de V15 con GCC y PowerShell usa los siguientes comandos.
 
 ~~~powershell
 git archive v15 -o v15-test.zip
@@ -146,7 +147,17 @@ La espera se redujo 39,732 ms, aproximadamente un periodo de captura. La prueba 
 
 El firmware (ELF 0ac839536) confirmó que el bloque de 1920 bytes está en DRAM interna, en 0x3ffb5430. Se copia el mismo bloque 60 veces por imagen. La cámara sigue capturando en PSRAM. En cinco ventanas se completaron 3743 capturas y envíos de patrón en 150,140 s. La espera media por ventana fue de 15,643 ms y la salida de 24,462 ms. Apareció EV-VSYNC-OVF antes de la primera muestra y no se observaron avisos EOF.
 
-V15 y V17 usan memcpy. Cambian tanto la memoria de origen como la cantidad de direcciones distintas que se leen. Para separar ambos efectos, el siguiente control consiste en repetir el mismo patrón de cuatro filas desde un bloque reservado en PSRAM. La caché puede absorber las lecturas repetidas.
+V15 y V17 usan memcpy. Cambian tanto la memoria de origen como la cantidad de direcciones distintas que se leen.
+## V18 · Patrón repetido desde PSRAM
+
+La placa confirmó memoria externa en 0x3f84be04 para el patrón de 1920 bytes (ELF 38f5d98d4). Aunque la variable se llama internalImage, la reserva usa MALLOC_CAP_SPIRAM. Se reutilizan las mismas cuatro filas 60 veces por imagen. La cámara sigue capturando mientras la pantalla recibe el patrón.
+
+| Origen | FPS medios | Espera (ms) | Salida (ms) |
+|---|---:|---:|---:|
+| V17 · SRAM | 24,93 | 15,643 | 24,462 |
+| V18 · PSRAM | 24,94 | 15,369 | 24,715 |
+
+Las tres ventanas de V18 completaron 749 imágenes cada una en 30,028 s. Hay un aviso EV-VSYNC-OVF antes de la primera muestra y ningún EV-EOF-OVF visible. Usar PSRAM con este bloque pequeño mantiene la cadencia. No se midieron aciertos de caché. El siguiente control repetirá el contenido en 60 bloques distintos de PSRAM, manteniendo el tamaño de las transferencias.
 
 ## Repetir la comparación V13–V14
 

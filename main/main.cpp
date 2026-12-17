@@ -11,7 +11,7 @@
 #include "esp_memory_utils.h"
 
 static constexpr int mode = 2;
-static uint8_t internalImage[DisplayConfig::BLOCK_SIZE];
+static uint8_t* internalImage = nullptr;
 
 static void benchmark(void* arg) {
     auto& lcd = *static_cast<Screen*>(arg);
@@ -25,6 +25,12 @@ static void benchmark(void* arg) {
     }
     const char* names[] = {"camera","serial","overlap"};
     printf("mode,frames,seconds,fps,get_ms,output_ms,errors\n");
+    internalImage = static_cast<uint8_t*>(
+    heap_caps_malloc(DisplayConfig::BLOCK_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+
+    ESP_ERROR_CHECK(
+        internalImage ? ESP_OK : ESP_ERR_NO_MEM
+    );
     for (int i = 0; i < DisplayConfig::BLOCK_SIZE; ++i) {
         internalImage[i] = static_cast<uint8_t>(i);
     }
@@ -36,8 +42,11 @@ static void benchmark(void* arg) {
 
     ESP_LOGI("MEMORY", "Memoria DRAM: %s",
             esp_ptr_in_dram(internalImage) ? "SI" : "NO");
+            
+    ESP_LOGI("MEMORY", "Memoria externa: %s",
+         esp_ptr_external_ram(internalImage) ? "SI" : "NO");
 
-    ESP_LOGI("MEMORY", "Tamano: %u bytes",static_cast<unsigned>(sizeof(internalImage)));
+    ESP_LOGI("MEMORY", "Tamano: %u bytes", static_cast<unsigned>(DisplayConfig::BLOCK_SIZE));
     while(true) {
         int n=0, errors=0;
         int64_t start=esp_timer_get_time(), get=0, out=0;
