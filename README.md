@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V37 averaged 32.35 FPS on Core 1.** The retest recorded 34 gaps over 50 ms. For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V38 measured 32.36 FPS with 6-row DMA blocks.** The first eight windows matched V37 in throughput and gap count. For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -344,6 +344,17 @@ The [15 new windows](results/v37-camera.csv) contain 14,572 frames in 450.450 s 
 | [V37 Core 1](results/v37-gaps.csv) | 32.35 | 34 | 2, 3, 5, 7, 8, 10, 13, 15 |
 
 The two runs differ in gap count but share the same affected windows. On Core 1, 22 of 26 within-window gap spacings were 400 ms. A single pair of runs cannot establish a causal effect of task placement.
+
+### V38 · Six-row DMA blocks
+
+For this test select CONFIG_CAMERA_CORE1=y and CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=24576 in menuconfig. The checked-in defaults do not reproduce those settings automatically. The boot log matches ELF prefix a79e3a423. Camera-only mode used a requested 13 MHz XCLK and CLKRC 0.
+
+| First eight windows | Effective DMA bytes | Rows per half | Frames / seconds | FPS | Gaps over 50 ms | Maximum (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| [V37](results/v37-camera.csv) | 30,720 | 8 | 7,774 / 240.240 | 32.36 | 17 | 91.694 |
+| [V38](results/v38-camera.csv) | 23,040 | 6 | 7,774 / 240.240 | 32.36 | 17 | 91.843 |
+
+Comparing [V37 gaps](results/v37-gaps.csv) and [V38 gaps](results/v38-gaps.csv), 16 of 17 end times match to the printed millisecond within the same window. The smaller buffer saved 7,680 bytes without an observed improvement in pacing. Both runs reported zero application errors and one visible EV-VSYNC-OVF in this excerpt. The event queue still holds one pending event because the DMA buffer still has two halves.
 
 ## Reproduce the V13–V14 comparison
 
