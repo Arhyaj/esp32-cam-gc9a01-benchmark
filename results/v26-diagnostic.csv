@@ -1,0 +1,2 @@
+mode,frames,seconds,fps,get_ms,output_ms,errors,max_interval_ms,long_intervals
+serial,3,32.770,0.09,1490.341,35.675,7,7406.323,2

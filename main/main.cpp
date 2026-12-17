@@ -24,7 +24,7 @@ static void benchmark(void* arg) {
         tx[i].tx_buffer = buf[i];
     }
     const char* names[] = {"camera","serial","overlap"};
-    printf("mode,frames,seconds,fps,get_ms,output_ms,errors\n");
+    printf("mode,frames,seconds,fps,get_ms,output_ms,errors,max_interval_ms,long_intervals\n");
     if constexpr (DisplayConfig::INTERNAL_MEMORY_TEST) {
 
         internalImage = static_cast<uint8_t*>(heap_caps_malloc(DisplayConfig::TEST_BUFFER_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -51,6 +51,9 @@ static void benchmark(void* arg) {
     }
     while(true) {
         int n=0, errors=0;
+        int64_t previousTimestamp = 0;
+        int64_t maxInterval = 0;
+        int longIntervals = 0;
         int64_t start=esp_timer_get_time(), get=0, out=0;
         bool warm=true;
         while (true) {
@@ -62,6 +65,20 @@ static void benchmark(void* arg) {
                 ++errors;
                 vTaskDelay(pdMS_TO_TICKS(30));
             } else {
+                int64_t timestamp = static_cast<int64_t>(fb->timestamp.tv_sec) * 1000000LL + fb->timestamp.tv_usec;
+
+                if (!warm && previousTimestamp != 0) {
+                    int64_t interval = timestamp - previousTimestamp;
+
+                    if (interval > maxInterval)
+                        maxInterval = interval;
+
+                    if (interval > 50000)
+                        ++longIntervals;
+                }
+
+                if (!warm)
+                    previousTimestamp = timestamp;
                 if (mode) {
                     lcd.SetWindows(0,0,DisplayConfig::WIDTH-1,DisplayConfig::HEIGHT-1);
                     auto dev=lcd.beginPixels();
@@ -85,8 +102,13 @@ static void benchmark(void* arg) {
                 start=now;
             } else if (!warm && now-start>=30000000) {
                 double sec=(now-start)/1e6;
-                printf("%s,%d,%.3f,%.2f,%.3f,%.3f,%d\n",names[mode],n,sec,n/sec,
-                       n ? get/1e3/n : 0., n ? out/1e3/n : 0.,errors);
+                printf("%s,%d,%.3f,%.2f,%.3f,%.3f,%d,%.3f,%d\n",
+                        names[mode], n, sec, n/sec,
+                        n ? get/1e3/n : 0.,
+                        n ? out/1e3/n : 0.,
+                        errors,
+                        maxInterval / 1000.0,
+                        longIntervals);
                 break;
             }
         }

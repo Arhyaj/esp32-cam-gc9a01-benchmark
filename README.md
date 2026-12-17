@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V25 defaults to sequential output (19.87 FPS).** [V24](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v24) reached 29.86 FPS with a requested 24 MHz camera clock. Both test flags in [display_config.hpp](Bsp/display_config.hpp) remain disabled. The operator reported smooth motion and good image quality on V21. V24 still needs visual confirmation.
+> **V26 is a sequential capture diagnostic.** The first run had incomplete frames. [V25](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v25) measured 19.87 FPS in sequential mode. [V24](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v24) reached 29.86 FPS with a requested 24 MHz camera clock. Both test flags in [display_config.hpp](Bsp/display_config.hpp) remain disabled. The operator reported smooth motion and good image quality on V21. V24 still needs visual confirmation.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -84,7 +84,7 @@ In V14, display output took 13.29 ms longer and the camera wait fell by 53.59 ms
 
 ## Hardware and wiring
 
-The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz in V24 and V25, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
+The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V26, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
 
 | LCD signal | ESP32 GPIO |
 |---|---:|
@@ -236,6 +236,12 @@ Only the mode changed between these builds. Both requested 24 MHz XCLK and used 
 | V25 | serial | 2,386 / 120.079 s | 19.87 | 14.220 | 36.104 |
 
 Overlapping preparation and SPI transfer increased throughput by 50.3%. Sequential output alone took longer than the 33.49 ms available per frame at V24 throughput. The extra 14.22 ms per acquisition measures time spent inside the capture call. These averages cannot establish how many frames were skipped. Both logs show one EV-VSYNC-OVF before the first result and zero application errors.
+
+### V26 · Incomplete frames during sequential capture
+
+[Diagnostic sample](results/v26-diagnostic.csv) · ELF SHA-256 prefix `4103d1356`. V26 adds capture timestamp intervals to V25. The first boot produced repeated FB-SIZE warnings and capture timeouts. The driver expected 115,200 bytes per RGB565 frame and reported short frames including 103,680 bytes.
+
+Only three frames passed validation in 32.770 s. Both intervals exceeded 50 ms and the longest was 7,406.323 ms. Seven application errors occurred in that window. The get_ms average includes successful calls only. This failed run is excluded from throughput comparisons. Repeat after a power cycle with the same binary before changing the requested clock.
 
 ## Reproduce the V13–V14 comparison
 
