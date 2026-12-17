@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V27 reached 29.90 FPS** with overlapped LCD output. Only 7 of 4,481 capture intervals exceeded 50 ms. [View the five windows](results/v27-overlap.csv).
+> **V28 defaults to camera only (29.84 FPS).** For live LCD output, use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27) or set mode to 2. V27 measured 29.90 FPS.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -62,6 +62,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V25 | 240 | 1 | 240 × 240 | Sequential, 24 MHz XCLK requested | 19.87 | VSYNC |
 | V26 | 240 | 1 | 240 × 240 | Sequential retest with timestamps | 19.49 | VSYNC |
 | V27 | 240 | 1 | 240 × 240 | Overlap with timestamps | 29.90 | VSYNC |
+| V28 | 240 | 1 | 240 × 240 | Camera only with timestamps | 29.84 | VSYNC |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -86,7 +87,7 @@ In V14, display output took 13.29 ms longer and the camera wait fell by 53.59 ms
 
 ## Hardware and wiring
 
-The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V27, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
+The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V28, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
 
 | LCD signal | ESP32 GPIO |
 |---|---:|
@@ -257,6 +258,12 @@ The only firmware change from V26 was switching mode 1 to mode 2. Both used a re
 | [V27 overlap](results/v27-overlap.csv) | 4,486 / 150.055 | 29.90 | 7 / 4,481 (0.16%) | 99.366 ms |
 
 Throughput rose 53.4%. Window three recorded 900 frames with a maximum gap of 33.355 ms. The other four windows each had at least one gap over 50 ms. All five reported zero application errors. One EV-VSYNC-OVF appeared before the first result. The driver throttles overflow messages, so the log cannot establish an exact overflow count or link a warning to a specific gap.
+
+### V28 · Do long gaps persist without LCD output?
+
+Mode 0 skips LCD initialization and pixel transfers. The [four camera-only windows](results/v28-camera.csv) delivered 3,582 frames in 120.044 s (29.84 FPS). Nine of 3,578 intervals exceeded 50 ms (0.25%), compared with seven of 4,481 (0.16%) in V27. Both runs had a longest gap near 99.37 ms. Neither reported application errors. One EV-VSYNC-OVF was visible before the first V28 result.
+
+Long gaps occur even without LCD transfers. These short runs do not establish the cause or show a reliable difference in gap rates. In each V28 window, adding twice the long gap count to the frame count gives 900. This is consistent with gaps spanning three nominal 30 FPS periods. Individual timestamps are needed to check that interpretation.
 
 ## Reproduce the V13–V14 comparison
 
