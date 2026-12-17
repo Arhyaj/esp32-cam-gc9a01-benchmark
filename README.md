@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V24 reached 29.86 FPS** with a requested 24 MHz camera clock. Both test flags in [display_config.hpp](Bsp/display_config.hpp) remain disabled. The operator reported smooth motion and good image quality on V21. V24 still needs visual confirmation.
+> **V25 defaults to sequential output (19.87 FPS).** [V24](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v24) reached 29.86 FPS with a requested 24 MHz camera clock. Both test flags in [display_config.hpp](Bsp/display_config.hpp) remain disabled. The operator reported smooth motion and good image quality on V21. V24 still needs visual confirmation.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -59,6 +59,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V22 | 240 | 1 | 240 × 240 | Live square capture, sequential, 4 rows | 24.94 | VSYNC |
 | V23 | 240 | 1 | 240 × 240 | Double buffering, test allocation disabled | 24.94 | VSYNC |
 | V24 | 240 | 1 | 240 × 240 | Double buffering, 24 MHz XCLK requested | 29.86 | VSYNC |
+| V25 | 240 | 1 | 240 × 240 | Sequential, 24 MHz XCLK requested | 19.87 | VSYNC |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -83,7 +84,7 @@ In V14, display output took 13.29 ms longer and the camera wait fell by 53.59 ms
 
 ## Hardware and wiring
 
-The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz in V24, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
+The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz in V24 and V25, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
 
 | LCD signal | ESP32 GPIO |
 |---|---:|
@@ -224,6 +225,17 @@ The only firmware change from V23 was the requested XCLK, from 20 to 24 MHz. The
 | V24 | 24 MHz | 3,584 / 120.044 s | 29.86 | 8.771 | 24.718 |
 
 Throughput increased by 19.69% using total frame counts and elapsed times. Four consecutive windows ranged from 29.79 to 29.92 FPS. The log showed one EV-VSYNC-OVF before the first measurement, no visible EOF overflow warnings and zero application errors. These measurements cover completed transfers. They do not establish optical refresh rate or lossless capture.
+
+### V25 · Sequential versus overlapped output
+
+Only the mode changed between these builds. Both requested 24 MHz XCLK and used native 240 × 240 RGB565. FPS uses total frames divided by total elapsed time across four windows.
+
+| Version | Mode | Frames / time | FPS | Mean get (ms) | Mean output (ms) |
+|---|---|---:|---:|---:|---:|
+| V24 | overlap | 3,584 / 120.044 s | 29.86 | 8.771 | 24.718 |
+| V25 | serial | 2,386 / 120.079 s | 19.87 | 14.220 | 36.104 |
+
+Overlapping preparation and SPI transfer increased throughput by 50.3%. Sequential output alone took longer than the 33.49 ms available per frame at V24 throughput. The extra 14.22 ms per acquisition measures time spent inside the capture call. These averages cannot establish how many frames were skipped. Both logs show one EV-VSYNC-OVF before the first result and zero application errors.
 
 ## Reproduce the V13–V14 comparison
 
