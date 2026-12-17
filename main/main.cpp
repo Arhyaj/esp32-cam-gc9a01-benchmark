@@ -1,0 +1,76 @@
+#include <cstdio>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_heap_caps.h"
+#include "esp_timer.h"
+#include "esp_camera.h"
+#include "camera.h"
+#include "screen.h"
+#include "stream.hpp"
+
+static void benchmark(void* arg) {
+    auto& lcd = *static_cast<Screen*>(arg);
+    uint8_t* buf[2];
+    spi_transaction_t tx[2]{};
+    for (int i=0; i<2; ++i) {
+        buf[i] = static_cast<uint8_t*>(heap_caps_malloc(7680, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+        ESP_ERROR_CHECK(buf[i] ? ESP_OK : ESP_ERR_NO_MEM);
+        tx[i].length = 7680*8;
+        tx[i].tx_buffer = buf[i];
+    }
+    const char* names[] = {"camera","serial","overlap"};
+    printf("mode,frames,seconds,fps,get_ms,output_ms,errors\n");
+    for (int mode=0; ; mode=(mode+1)%3) {
+        int n=0, errors=0;
+        int64_t start=esp_timer_get_time(), get=0, out=0;
+        bool warm=true;
+        while (true) {
+            auto a=esp_timer_get_time();
+            auto fb=esp_camera_fb_get();
+            auto b=esp_timer_get_time();
+            if (!fb || fb->format!=PIXFORMAT_RGB565 || fb->width!=320 ||
+                fb->height!=240 || fb->len<320*240*2) {
+                ++errors;
+                vTaskDelay(pdMS_TO_TICKS(30));
+            } else {
+                if (mode) {
+                    lcd.SetWindows(0,0,239,239);
+                    auto dev=lcd.beginPixels();
+                    stream240(fb->buf,320,240,buf,mode,[&](int i){
+                        ESP_ERROR_CHECK(spi_device_queue_trans(dev,&tx[i],portMAX_DELAY));
+                    },[&](){
+                        spi_transaction_t* done=nullptr;
+                        ESP_ERROR_CHECK(spi_device_get_trans_result(dev,&done,portMAX_DELAY));
+                    });
+                }
+                ++n;
+                get+=b-a;
+                out+=esp_timer_get_time()-b;
+            }
+            if (fb) esp_camera_fb_return(fb);
+            auto now=esp_timer_get_time();
+            if (warm && now-start>=2000000) {
+                warm=false;
+                n=errors=0;
+                get=out=0;
+                start=now;
+            } else if (!warm && now-start>=30000000) {
+                double sec=(now-start)/1e6;
+                printf("%s,%d,%.3f,%.2f,%.3f,%.3f,%d\n",names[mode],n,sec,n/sec,
+                       n ? get/1e3/n : 0., n ? out/1e3/n : 0.,errors);
+                break;
+            }
+        }
+    }
+}
+
+extern "C" void app_main() {
+    ESP_ERROR_CHECK(init_camera());
+    static spi_host_device_t host=HSPI_HOST;
+    static Screen lcd(&host);
+    lcd.spiInit(13,14,15,2,12,4);
+    lcd.LCDInit(Screen::DEGREE_0);
+    lcd.SetBackLight(1);
+    ESP_ERROR_CHECK(xTaskCreatePinnedToCore(benchmark,"bench",8192,&lcd,5,nullptr,1)
+                    ==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+}
