@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V38 measured 32.36 FPS with 6-row DMA blocks.** The first eight windows matched V37 in throughput and gap count. For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V39 measured 31.24 FPS with a 1 kHz FreeRTOS tick.** For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -355,6 +355,17 @@ For this test select CONFIG_CAMERA_CORE1=y and CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX
 | [V38](results/v38-camera.csv) | 23,040 | 6 | 7,774 / 240.240 | 32.36 | 17 | 91.843 |
 
 Comparing [V37 gaps](results/v37-gaps.csv) and [V38 gaps](results/v38-gaps.csv), 16 of 17 end times match to the printed millisecond within the same window. The smaller buffer saved 7,680 bytes without an observed improvement in pacing. Both runs reported zero application errors and one visible EV-VSYNC-OVF in this excerpt. The event queue still holds one pending event because the DMA buffer still has two halves.
+
+### V39 · FreeRTOS tick rate
+
+Use the V38 menuconfig settings with CONFIG_FREERTOS_HZ=1000. The compiled ELF prefix d7cd09862 matches the boot log. Both tests used camera-only capture with 13 MHz requested XCLK on Core 1 and a 24,576-byte DMA limit.
+
+| First two windows (60.060 s) | Valid frames | FPS | Gaps over 50 ms | Application errors |
+|---|---:|---:|---:|---:|
+| [V38 at 100 Hz](results/v38-camera.csv) | 1,948 | 32.43 | 2 / 1,946 | 0 |
+| [V39 at 1,000 Hz](results/v39-camera.csv) | 1,876 | 31.24 | 38 / 1,874 | 0 |
+
+The [V39 gap log](results/v39-gaps.csv) lists only the first 16 events per window. The summaries include all 20 and 18 events. Spacings of 400 ms persisted. One EV-VSYNC-OVF was visible. These short runs favor the 100 Hz setting but cannot establish the cause of the recurring gaps.
 
 ## Reproduce the V13–V14 comparison
 

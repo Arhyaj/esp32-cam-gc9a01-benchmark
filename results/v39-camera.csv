@@ -1,0 +1,3 @@
+window,mode,frames,seconds,fps,get_ms,output_ms,errors,max_interval_ms,long_intervals
+1,camera,936,30.030,31.17,32.081,0.001,0,91.843,20
+2,camera,940,30.030,31.30,31.945,0.001,0,91.843,18
