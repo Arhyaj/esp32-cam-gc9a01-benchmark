@@ -10,7 +10,7 @@
 #include "display_config.hpp"
 #include "esp_memory_utils.h"
 
-static constexpr int mode = 1;
+static constexpr int mode = 2;
 static uint8_t* internalImage = nullptr;
 
 static void benchmark(void* arg) {

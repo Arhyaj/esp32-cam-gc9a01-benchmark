@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V26 is a sequential capture diagnostic.** The first run had incomplete frames. The retest reached 19.49 FPS. [V25](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v25) measured 19.87 FPS in sequential mode. [V24](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v24) reached 29.86 FPS with a requested 24 MHz camera clock. Both test flags in [display_config.hpp](Bsp/display_config.hpp) remain disabled. The operator reported smooth motion and good image quality on V21. V24 still needs visual confirmation.
+> **V27 reached 29.90 FPS** with overlapped LCD output. Only 7 of 4,481 capture intervals exceeded 50 ms. [View the five windows](results/v27-overlap.csv).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -60,6 +60,8 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V23 | 240 | 1 | 240 × 240 | Double buffering, test allocation disabled | 24.94 | VSYNC |
 | V24 | 240 | 1 | 240 × 240 | Double buffering, 24 MHz XCLK requested | 29.86 | VSYNC |
 | V25 | 240 | 1 | 240 × 240 | Sequential, 24 MHz XCLK requested | 19.87 | VSYNC |
+| V26 | 240 | 1 | 240 × 240 | Sequential retest with timestamps | 19.49 | VSYNC |
+| V27 | 240 | 1 | 240 × 240 | Overlap with timestamps | 29.90 | VSYNC |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -84,7 +86,7 @@ In V14, display output took 13.29 ms longer and the camera wait fell by 53.59 ms
 
 ## Hardware and wiring
 
-The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V26, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
+The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V27, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
 
 | LCD signal | ESP32 GPIO |
 |---|---:|
@@ -244,6 +246,17 @@ Overlapping preparation and SPI transfer increased throughput by 50.3%. Sequenti
 Only three frames passed validation in 32.770 s. Both intervals exceeded 50 ms and the longest was 7,406.323 ms. Seven application errors occurred in that window. The get_ms average includes successful calls only. This failed run is excluded from throughput comparisons.
 
 The [sequential retest](results/v26-retest.csv) delivered 2,341 valid frames in 120.109 s (19.49 FPS) with zero application errors. One EV-VSYNC-OVF appeared before the first result. Each window uses its first valid frame as a reference, leaving 2,337 intervals across four windows. Of these, 1,196 (51.18%) exceeded 50 ms. The longest lasted 132.711 ms. These counts describe gaps between delivered frames. They do not measure the number of dropped frames or explain the initial failure.
+
+### V27 · Frame timing with overlapped LCD output
+
+The only firmware change from V26 was switching mode 1 to mode 2. Both used a requested 24 MHz XCLK. Rates use total frames divided by measured seconds. Each window contributes one fewer interval than valid frames.
+
+| Run | Frames / seconds | FPS | Gaps over 50 ms | Longest gap |
+|---|---:|---:|---:|---:|
+| [V26 serial retest](results/v26-retest.csv) | 2,341 / 120.109 | 19.49 | 1,196 / 2,337 (51.18%) | 132.711 ms |
+| [V27 overlap](results/v27-overlap.csv) | 4,486 / 150.055 | 29.90 | 7 / 4,481 (0.16%) | 99.366 ms |
+
+Throughput rose 53.4%. Window three recorded 900 frames with a maximum gap of 33.355 ms. The other four windows each had at least one gap over 50 ms. All five reported zero application errors. One EV-VSYNC-OVF appeared before the first result. The driver throttles overflow messages, so the log cannot establish an exact overflow count or link a warning to a specific gap.
 
 ## Reproduce the V13–V14 comparison
 
