@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V39 measured 31.24 FPS with a 1 kHz FreeRTOS tick.** For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V40 measured 32.01 FPS in camera-only mode with zero gaps over 50 ms across 9,600 measured intervals.** For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -366,6 +366,17 @@ Use the V38 menuconfig settings with CONFIG_FREERTOS_HZ=1000. The compiled ELF p
 | [V39 at 1,000 Hz](results/v39-camera.csv) | 1,876 | 31.24 | 38 / 1,874 | 0 |
 
 The [V39 gap log](results/v39-gaps.csv) lists only the first 16 events per window. The summaries include all 20 and 18 events. Spacings of 400 ms persisted. One EV-VSYNC-OVF was visible. These short runs favor the 100 Hz setting but cannot establish the cause of the recurring gaps.
+
+### V40 · Camera-only capture at 12.8 MHz
+
+To reproduce, set CONFIG_FREERTOS_HZ=100, CONFIG_CAMERA_CORE1=y and CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=24576 in menuconfig. Keep mode 0, CLKRC 0 and two frame buffers. The submitted excerpt contains no boot hash.
+
+| First eight windows | Requested XCLK | FPS | Gaps over 50 ms | Longest interval |
+|---|---:|---:|---:|---:|
+| [V38](results/v38-camera.csv) | 13 MHz | 32.36 | 17 / 7,766 | 91.843 ms |
+| [V40](results/v40-camera.csv) | 12.8 MHz | 32.01 | 0 / 7,680 | 31.254 ms |
+
+All ten V40 windows delivered 961 valid frames each, totaling 9,610 in 300.190 measured seconds. No application errors or driver warnings appeared in the excerpt. Each window uses the first frame as its reference. Warm-up and time between windows are excluded. This test does not measure LCD output or establish repeatability across boots.
 
 ## Reproduce the V13–V14 comparison
 
