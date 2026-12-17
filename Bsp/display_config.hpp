@@ -6,7 +6,7 @@ namespace DisplayConfig{
     
     constexpr int BYTES_PER_PIXEL = 2;
 
-    constexpr int ROWS_PER_BLOCK = 8;
+    constexpr int ROWS_PER_BLOCK = 4;
 
     constexpr int BYTES_PER_ROW = WIDTH * BYTES_PER_PIXEL;
 

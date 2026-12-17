@@ -47,6 +47,7 @@ Medias de los FPS impresos por el firmware. Cada fila del [CSV](results/measurem
 | V12 | 240 | 1 | QVGA | -O2 y flash blanco apagado | 12,51 | EOF continuo |
 | V13 | 240 | 1 | QVGA | Doble búfer, 8 filas | 12,44 | EOF continuo |
 | V14 | 240 | 1 | QVGA | Serial, 8 filas | 24,94 | VSYNC |
+| V15 | 240 | 1 | QVGA | Doble búfer, 4 filas | 12,51 | EOF continuo |
 
 QVGA corresponde a 320 × 240 y QQVGA a 160 × 120. Los ensayos QQVGA usaron una validación de tamaño específica y la pantalla desactivada. El código actual requiere QVGA. Las versiones V1–V12 identifican ensayos históricos. La etiqueta [v13](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) conserva la configuración de doble búfer de 8 filas.
 
@@ -119,7 +120,13 @@ g++ -std=c++17 -O2 -Wall -Wextra -I Bsp test.cpp -o test.exe
 
 La prueba compara las 240 filas con una referencia independiente y comprueba que ningún búfer se reutilice antes de retirar la transferencia simulada. Pasaron ambas profundidades con 4, 8, 12, 16, 24, 30 y 40 filas. El DMA físico y la estabilidad de captura requieren pruebas en placa.
 
+## V15 · Doble búfer con 4 filas
+
+El ELF del ensayo comienza por 5843355df. Las dos ventanas de 30,068 s registraron 376 imágenes cada una, 55,242 ms de espera y 24,723 ms de salida. Con 4, 8 y 16 filas (V15, V13 y V12) persisten los avisos EV-EOF-OVF. Los dos bloques de salida de 4 filas ocupan 3840 bytes en total. Cambiar su tamaño no cambia el búfer DMA de recepción de cámara de 30 720 bytes.
+
 ## Repetir la comparación V13–V14
+
+Para recuperar la configuración de 8 filas, usa la etiqueta v13 o v14.
 
 1. Mantén 8 filas en [display_config.hpp](Bsp/display_config.hpp), la misma iluminación, escena, frecuencia y cableado.
 2. Selecciona mode = 2 para V13 o mode = 1 para V14. Compila y graba tras cada cambio.

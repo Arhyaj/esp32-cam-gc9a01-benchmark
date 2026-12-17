@@ -9,7 +9,7 @@
 #include "stream.hpp"
 #include "display_config.hpp"
 
-static constexpr int mode = 1;
+static constexpr int mode = 2;
 
 static void benchmark(void* arg) {
     auto& lcd = *static_cast<Screen*>(arg);
