@@ -10,7 +10,7 @@
 #include "display_config.hpp"
 #include "esp_memory_utils.h"
 
-static constexpr int mode = 1;
+static constexpr int mode = 2;
 static uint8_t* internalImage = nullptr;
 
 static void benchmark(void* arg) {
@@ -25,30 +25,30 @@ static void benchmark(void* arg) {
     }
     const char* names[] = {"camera","serial","overlap"};
     printf("mode,frames,seconds,fps,get_ms,output_ms,errors\n");
-    internalImage = static_cast<uint8_t*>(
-    heap_caps_malloc(DisplayConfig::TEST_BUFFER_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if constexpr (DisplayConfig::INTERNAL_MEMORY_TEST) {
 
-    ESP_ERROR_CHECK(
-        internalImage ? ESP_OK : ESP_ERR_NO_MEM
-    );
-    for (int i = 0; i < DisplayConfig::TEST_BUFFER_SIZE; ++i) {
-         internalImage[i] = static_cast<uint8_t>(i % DisplayConfig::BLOCK_SIZE);
+        internalImage = static_cast<uint8_t*>(heap_caps_malloc(DisplayConfig::TEST_BUFFER_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+
+        ESP_ERROR_CHECK(internalImage ? ESP_OK : ESP_ERR_NO_MEM);
+        for (int i = 0; i < DisplayConfig::TEST_BUFFER_SIZE; ++i) {
+            internalImage[i] = static_cast<uint8_t>(i % DisplayConfig::BLOCK_SIZE);
+        }
+        ESP_LOGI("MEMORY", "Direccion: %p", 
+            static_cast<void*>(internalImage));
+
+        ESP_LOGI("MEMORY", "Memoria interna: %s",
+                esp_ptr_internal(internalImage) ? "SI" : "NO");
+
+        ESP_LOGI("MEMORY", "Memoria DRAM: %s",
+                esp_ptr_in_dram(internalImage) ? "SI" : "NO");
+                
+        ESP_LOGI("MEMORY", "Memoria externa: %s",
+            esp_ptr_external_ram(internalImage) ? "SI" : "NO");
+
+        ESP_LOGI("MEMORY", "Tamano: %u bytes", static_cast<unsigned>(DisplayConfig::TEST_BUFFER_SIZE));
+
+        ESP_LOGI("MEMORY", "Bloques de prueba: %d", DisplayConfig::TEST_BLOCKS);
     }
-    ESP_LOGI("MEMORY", "Direccion: %p", 
-         static_cast<void*>(internalImage));
-
-    ESP_LOGI("MEMORY", "Memoria interna: %s",
-            esp_ptr_internal(internalImage) ? "SI" : "NO");
-
-    ESP_LOGI("MEMORY", "Memoria DRAM: %s",
-            esp_ptr_in_dram(internalImage) ? "SI" : "NO");
-            
-    ESP_LOGI("MEMORY", "Memoria externa: %s",
-         esp_ptr_external_ram(internalImage) ? "SI" : "NO");
-
-    ESP_LOGI("MEMORY", "Tamano: %u bytes", static_cast<unsigned>(DisplayConfig::TEST_BUFFER_SIZE));
-
-    ESP_LOGI("MEMORY", "Bloques de prueba: %d", DisplayConfig::TEST_BLOCKS);
     while(true) {
         int n=0, errors=0;
         int64_t start=esp_timer_get_time(), get=0, out=0;
@@ -65,7 +65,7 @@ static void benchmark(void* arg) {
                 if (mode) {
                     lcd.SetWindows(0,0,DisplayConfig::WIDTH-1,DisplayConfig::HEIGHT-1);
                     auto dev=lcd.beginPixels();
-                    stream240(fb->buf,fb->width,fb->height,buf,mode,fb->buf,[&](int i){
+                    stream240(fb->buf,fb->width,fb->height,buf,mode,internalImage,[&](int i){
                         ESP_ERROR_CHECK(spi_device_queue_trans(dev,&tx[i],portMAX_DELAY));
                     },[&](){
                         spi_transaction_t* done=nullptr;

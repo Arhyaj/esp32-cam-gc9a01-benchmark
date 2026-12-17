@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> V22 runs in sequential mode. Set `mode = 2` in [main.cpp](main/main.cpp) to reproduce V21. Keep both test flags disabled in [display_config.hpp](Bsp/display_config.hpp). The operator reported smooth motion and good image quality on V21.
+> V23 uses double buffering with both test flags disabled in [display_config.hpp](Bsp/display_config.hpp). It skips the experimental PSRAM allocation. The operator reported smooth motion and good image quality on V21.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -57,6 +57,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V20 | 240 | 1 | QVGA | Contiguous camera bytes, incorrect geometry | 25.01 | No camera warnings observed |
 | V21 | 240 | 1 | 240 × 240 | Live square capture, double buffering, 4 rows | 24.94 | VSYNC |
 | V22 | 240 | 1 | 240 × 240 | Live square capture, sequential, 4 rows | 24.94 | VSYNC |
+| V23 | 240 | 1 | 240 × 240 | Double buffering, test allocation disabled | 24.94 | VSYNC |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -205,6 +206,12 @@ The only firmware change was the number of outstanding SPI transfers allowed by 
 | V21 · Overlapped | 15.373 | 24.714 | 749 | 24.94 |
 
 Each run covered four consecutive windows. Overlap saved 11.664 ms per frame in the output stage (1.472× speedup). Camera wait increased by about 11.666 ms, leaving overall throughput unchanged at the reported precision. Wait time does not measure idle CPU time. Both logs showed one EV-VSYNC-OVF before the first sample, no visible EOF overflows and zero application errors. V22 ELF prefix was f247d4e13.
+
+### V23 · Double buffering without the test allocation
+
+V23 (ELF prefix 6670b7f1d) retains the V21 display path and skips allocation and initialization of the 115,200-byte test pattern. The camera still allocates two 115,200-byte frame buffers. The 112.5 KiB saving refers to the omitted allocation. Free heap was not measured.
+
+All four consecutive 30.028-second windows reported 749 frames, 24.94 FPS, 15.381 ms waiting for capture, 24.706 ms for display output and zero application errors. The log showed one EV-VSYNC-OVF before the first window and no visible EOF overflow warnings. Throughput matched V21 at the reported precision. The 0.008 ms difference in output time is too small to establish a speed improvement.
 
 ## Reproduce the V13–V14 comparison
 
