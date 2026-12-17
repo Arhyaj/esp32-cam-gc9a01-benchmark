@@ -2,6 +2,7 @@
 //#include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "display_config.hpp"
 
 void Screen::spiInit(uint8_t GPIO_MOSI,uint8_t GPIO_SCLK,
 	uint8_t _GPIO_CS, uint8_t _GPIO_DC, uint8_t GPIO_RST, uint8_t _GPIO_BL)
@@ -56,7 +57,8 @@ void Screen::spiInit(uint8_t GPIO_MOSI,uint8_t GPIO_SCLK,
 		.sclk_io_num = GPIO_SCLK,
 		.quadwp_io_num = -1,
 		.quadhd_io_num = -1,
-		.max_transfer_sz = 240 * 16 * 2, 	
+		.max_transfer_sz =DisplayConfig::BLOCK_SIZE,
+		.isr_cpu_id = ESP_INTR_CPU_AFFINITY_1
 	};
 
 	ret = spi_bus_initialize(*spiHost, &buscfg, SPI_DMA_CH_AUTO);

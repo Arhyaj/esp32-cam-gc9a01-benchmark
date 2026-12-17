@@ -7,20 +7,23 @@
 #include "camera.h"
 #include "screen.h"
 #include "stream.hpp"
+#include "display_config.hpp"
+
+static constexpr int mode = 2;
 
 static void benchmark(void* arg) {
     auto& lcd = *static_cast<Screen*>(arg);
     uint8_t* buf[2];
     spi_transaction_t tx[2]{};
     for (int i=0; i<2; ++i) {
-        buf[i] = static_cast<uint8_t*>(heap_caps_malloc(7680, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+        buf[i] = static_cast<uint8_t*>(heap_caps_malloc(DisplayConfig::BLOCK_SIZE, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
         ESP_ERROR_CHECK(buf[i] ? ESP_OK : ESP_ERR_NO_MEM);
-        tx[i].length = 7680*8;
+        tx[i].length = DisplayConfig::BLOCK_SIZE * 8;
         tx[i].tx_buffer = buf[i];
     }
     const char* names[] = {"camera","serial","overlap"};
     printf("mode,frames,seconds,fps,get_ms,output_ms,errors\n");
-    for (int mode=0; ; mode=(mode+1)%3) {
+    while(true) {
         int n=0, errors=0;
         int64_t start=esp_timer_get_time(), get=0, out=0;
         bool warm=true;
@@ -34,7 +37,7 @@ static void benchmark(void* arg) {
                 vTaskDelay(pdMS_TO_TICKS(30));
             } else {
                 if (mode) {
-                    lcd.SetWindows(0,0,239,239);
+                    lcd.SetWindows(0,0,DisplayConfig::WIDTH-1,DisplayConfig::HEIGHT-1);
                     auto dev=lcd.beginPixels();
                     stream240(fb->buf,320,240,buf,mode,[&](int i){
                         ESP_ERROR_CHECK(spi_device_queue_trans(dev,&tx[i],portMAX_DELAY));
@@ -68,9 +71,11 @@ extern "C" void app_main() {
     ESP_ERROR_CHECK(init_camera());
     static spi_host_device_t host=HSPI_HOST;
     static Screen lcd(&host);
-    lcd.spiInit(13,14,15,2,12,4);
-    lcd.LCDInit(Screen::DEGREE_0);
-    lcd.SetBackLight(1);
+    if (mode != 0) {
+        lcd.spiInit(13,14,15,2,12,4);
+        lcd.LCDInit(Screen::DEGREE_0);
+        lcd.SetBackLight(0);
+    }
     ESP_ERROR_CHECK(xTaskCreatePinnedToCore(benchmark,"bench",8192,&lcd,5,nullptr,1)
                     ==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }

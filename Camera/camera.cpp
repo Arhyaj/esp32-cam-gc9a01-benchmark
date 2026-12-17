@@ -29,7 +29,7 @@ esp_err_t init_camera() {
     config.pixel_format = PIXFORMAT_RGB565; 
     config.frame_size = FRAMESIZE_QVGA;
     
-     config.fb_location = CAMERA_FB_IN_PSRAM;
+    config.fb_location = CAMERA_FB_IN_PSRAM;
     config.jpeg_quality = 12; 
     config.fb_count = 2; 
     config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
@@ -42,6 +42,29 @@ esp_err_t init_camera() {
         ESP_LOGI("CAMERA", "Sensor %s (PID 0x%04X)",
                  s->id.PID == OV3660_PID ? "OV3660" :
                  s->id.PID == OV2640_PID ? "OV2640" : "otro", unsigned(s->id.PID));
+        if (s->id.PID == OV2640_PID) {
+
+            const int CLKRC_REG = 0x111;
+            const int CLKRC_MASK = 0x3F;
+
+            int previous = s->get_reg(s, CLKRC_REG, 0xFF);
+
+            ESP_LOGI("CAMERA", "CLKRC anterior: 0x%02X",
+                    previous);
+
+            int result = s->set_reg(s, CLKRC_REG,
+                                    CLKRC_MASK, 1);
+
+            if (result != 0) {
+                ESP_LOGE("CAMERA", "Error modificando CLKRC");
+                return ESP_FAIL;
+            }
+
+            int current = s->get_reg(s, CLKRC_REG, 0xFF);
+
+            ESP_LOGI("CAMERA", "CLKRC nuevo: 0x%02X",
+                    current);
+        }
         if (s->id.PID == OV3660_PID) {
             s->set_vflip(s, 1);  
             s->set_hmirror(s, 1);   
