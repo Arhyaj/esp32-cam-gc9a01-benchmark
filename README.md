@@ -285,6 +285,10 @@ After each summary, the firmware prints up to 16 lines in the form GAP,index,end
 
 The [four reported windows](results/v30-camera.csv) covered 120.112 measured seconds and 3,004 valid frames. None of the 3,000 within-window intervals exceeded 50 ms. The maximum was 40.010 ms, so no GAP lines were expected. This run did not exercise the positive logging path or establish that the pauses observed in V29 had been resolved.
 
+### V30.1 · Repeatability at 20 MHz
+
+The [retest](results/v30-retest.csv) used unchanged V30 firmware. The two submitted blocks contain four and two windows. Together with the initial four, all ten windows reported 751 frames in 30.028 seconds each. Across 300.280 measured seconds, 7,510 frames yielded 7,500 within-window intervals. None exceeded 50 ms, the longest was 40.010 ms and the application counted zero errors. The test excludes warm-up and gaps between windows. The planned three sets of four additional windows are incomplete.
+
 ## Reproduce the V13–V14 comparison
 
 Start with tag `v13` or `v14` to restore the eight-row configuration.
