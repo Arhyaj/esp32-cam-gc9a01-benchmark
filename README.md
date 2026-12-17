@@ -1,36 +1,118 @@
-# ESP32-CAM y GC9A01 | Medición reproducible
+# ESP32-CAM · OV2640 → GC9A01
 
-## Inicio rápido
+¿Cuánto tarda la ESP32 en capturar una imagen, recortarla y enviarla a una pantalla SPI? Este proyecto compara dos formas de transferir vídeo RGB565 en una ESP32 clásica de dos núcleos.
 
-Abre la carpeta del proyecto desde una ruta sin espacios. En VS Code selecciona ESP-IDF v5.5.2 en la extensión de Espressif y abre su terminal. El objetivo es ESP32 clásico con PSRAM. La configuración inicial usa 160 MHz.
+**Mejor resultado con pantalla — 24,94 FPS** en modo secuencial (V9). Al solapar copia y DMA (V10), la salida se redujo de 38,28 a 25,01 ms por imagen, pero el sistema entregó 12,51 FPS y aparecieron desbordamientos continuos en la cámara. Optimizar una etapa puede reducir el rendimiento del conjunto.
 
-```powershell
+[Mediciones CSV](results/measurements.csv) · [Código de captura](Camera/camera.cpp) · [Transferencias](main/stream.hpp) · [Prueba de PC](test.cpp)
+
+## Cómo circula una imagen
+
+~~~mermaid
+flowchart LR
+    A["OV2640<br/>320 × 240 RGB565"] --> B["Recepción I2S y DMA<br/>SRAM interna"]
+    B --> C["PSRAM<br/>2 × 153 600 bytes"]
+    C --> D["Recorte central<br/>240 × 240"]
+    D --> E["Bloques en SRAM<br/>1 o 2 en uso"]
+    E --> F["SPI DMA a 40 MHz<br/>GC9A01"]
+~~~
+
+Cada fila de cámara ocupa 640 bytes. El recorte salta 80 bytes al inicio de cada fila y copia 480. Una imagen de pantalla contiene 115 200 bytes. A 40 MHz, el tiempo mínimo para transmitir sus píxeles es **23,04 ms**, sin comandos ni pausas.
+
+| Modo en [main.cpp](main/main.cpp) | Nombre CSV | Operación |
+|---|---|---|
+| 0 | camera | Obtiene, valida y devuelve el framebuffer. Omite la inicialización de la LCD en la versión actual. |
+| 1 | serial | Espera el final de cada bloque antes de copiar el siguiente. |
+| 2 | overlap | Alterna dos búferes y permite copiar mientras el SPI transmite. |
+
+Los modos 1 y 2 utilizan DMA. La captura puede avanzar mientras se atiende la pantalla en ambos casos. El firmware reserva dos búferes internos en los tres modos.
+
+## Resultados en placa
+
+Medias de los FPS impresos por el firmware. Cada fila del [CSV](results/measurements.csv) corresponde a una ventana observada de unos 30 s tras 2 s de calentamiento. Las ventanas consecutivas pueden pertenecer al mismo arranque. V7 agotó el tiempo de espera sin entregar una muestra válida.
+
+| Prueba | CPU MHz | CLKRC | Captura | Salida o cambio | FPS | Aviso observado |
+|---|---:|---:|---|---|---:|---|
+| V1 | 160 | 3 | QVGA | Serial, 16 filas | 12,51 | — |
+| V2 | 160 | 3 | QVGA | Solo cámara | 12,51 | — |
+| V3 | 160 | 3 | QQVGA | Solo cámara | 12,51 | — |
+| V4 | 160 | 2 | QQVGA | Solo cámara | 16,62 | VSYNC |
+| V5 | 160 | 2 | QVGA | Solo cámara | 16,64 | VSYNC |
+| V6 | 160 | 2 | QVGA | Sin inicializar LCD | 16,63 | VSYNC |
+| V7 | 160 | 1 | QVGA | Solo cámara | — | VSYNC y timeout |
+| V8 | 240 | 1 | QVGA | Solo cámara | 24,94 | VSYNC |
+| V9 | 240 | 1 | QVGA | Serial, 16 filas | 24,94 | VSYNC |
+| V10 | 240 | 1 | QVGA | Doble búfer, 16 filas | 12,51 | EOF continuo |
+| V11 | 240 | 1 | QVGA | ISR SPI en núcleo 1 | 12,50 | EOF continuo |
+| V12 | 240 | 1 | QVGA | -O2 y flash blanco apagado | 12,51 | EOF continuo |
+| V13 | 240 | 1 | QVGA | Doble búfer, 8 filas | 12,44 | EOF continuo |
+| V14 | 240 | 1 | QVGA | Serial, 8 filas | Pendiente | Por medir |
+
+QVGA corresponde a 320 × 240 y QQVGA a 160 × 120. Los ensayos QQVGA usaron una validación de tamaño específica y la pantalla desactivada. El código actual requiere QVGA. Las versiones V1–V12 identifican ensayos históricos. La etiqueta [v13](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) conserva la configuración de doble búfer de 8 filas.
+
+### Cómo interpretar las medidas
+
+- **fps** cuenta imágenes válidas completadas por segundo. En modos de pantalla incluye la espera de la última transferencia. El refresco óptico y la latencia de extremo a extremo quedan fuera de esta medición.
+- **get_ms** mide la espera media en esp_camera_fb_get(). La captura puede haber empezado antes de esa llamada.
+- **output_ms** mide el tiempo medio desde la devolución del framebuffer al programa hasta terminar la salida, incluida la copia y la espera del DMA.
+- **errors** cuenta capturas nulas o con formato, dimensiones o tamaño inválidos. Un cero puede coexistir con pérdidas internas del controlador.
+- **EV-EOF-OVF / EV-VSYNC-OVF** indican que el controlador no pudo encolar un evento de recepción o sincronización. El registro agrupa avisos. La contención de PSRAM sigue siendo una hipótesis.
+
+## Montaje probado
+
+ESP32-D0WD-V3, OV2640, 2 MB de PSRAM a 40 MHz y pantalla GC9A01 de 240 × 240. El sensor recibe XCLK a 20 MHz. Consulta el [mapa de la cámara](Camera/camera.h) y la [inicialización de la pantalla](Bsp/screen.cpp).
+
+| Señal LCD | GPIO ESP32 |
+|---|---:|
+| MOSI / SDA | 13 |
+| SCLK / SCL | 14 |
+| CS | 15 |
+| DC | 2 |
+| RST | 12 |
+| BLK | Sin conectar en el módulo probado |
+
+El GPIO 4 controla el flash blanco integrado. El firmware lo mantiene bajo al inicializar la pantalla. En este montaje la retroiluminación permanece encendida con BLK desconectado. Otros módulos pueden requerir una conexión diferente.
+
+## Compilar y ejecutar
+
+Usa ESP-IDF **5.5.2**, objetivo **esp32**. El gestor de componentes resuelve las versiones de [dependencies.lock](dependencies.lock), incluida esp32-camera 2.1.4. Desde una terminal ESP-IDF con Git disponible ejecuta lo siguiente.
+
+~~~powershell
+git clone https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark.git
+cd esp32-cam-gc9a01-benchmark
 idf.py build
-idf.py -p COM5 flash monitor
-```
+~~~
 
-Sustituye COM5 por el puerto real. Comprueba en el monitor el modelo y PID del sensor. Durante la primera fase la pantalla queda fija. Para salir del monitor pulsa Ctrl+].
+En VS Code abre la raíz del proyecto con la extensión de Espressif. En un clon nuevo, [sdkconfig.defaults](sdkconfig.defaults) activa PSRAM, CPU a 240 MHz y optimización -O2. Si ya existe sdkconfig, revisa los valores con idf.py menuconfig. La placa probada tiene 4 MB de flash y el firmware usa 2 MB. Esa diferencia genera una advertencia al arrancar.
 
-El archivo sdkconfig.defaults permite regenerar la configuración al clonar el repositorio. El gestor de componentes descarga las dependencias de dependencies.lock durante la primera compilación.
+Con el adaptador USB-serie del ensayo, conecta GPIO0 a GND y pulsa RST para entrar en el cargador. Sustituye COM5 por el puerto local.
 
-## Medición
- El firmware repite tres fases, cada una con 2 s de calentamiento y 30 s medidos.
+~~~powershell
+idf.py -p COM5 -b 115200 flash
+~~~
 
-| Fase | Qué mide |
-|---|---|
-| camera | Obtiene y devuelve RGB565 QVGA. La pantalla queda fija. |
-| serial | Copia 16 filas y espera el envío antes de copiar otras 16. |
-| overlap | Alterna dos bloques de 7680 bytes. La CPU copia mientras SPI transmite. |
+Retira el puente GPIO0–GND, abre el monitor y pulsa RST. Para salir pulsa Ctrl + ].
 
-Ambos modos de pantalla usan la misma API de cola y la misma ventana para aislar el efecto del solapamiento. La cámara mantiene dos frames en PSRAM en los tres modos. El modo serial solo serializa copia y salida. La comparación no reproduce los logs ni la secuencia de arranque originales.
+~~~powershell
+idf.py -p COM5 monitor
+~~~
 
-Guarda tres ciclos con luz y escena constantes. Compara la mediana de fps por modo y calcula 100 × (overlap / serial − 1). Descarta ensayos con errores o corrupción visible. get_ms es espera media por frame válido, no exposición. output_ms incluye ventana, copia y espera hasta finalizar SPI. FPS cuenta frames válidos por tiempo total, no refresco físico ni latencia óptica. Los errores contabilizan capturas inválidas. Un fallo SPI detiene la prueba.
+## Prueba de recorte en PC
 
-Si camera y overlap coinciden, prueba optimizar captura. Si output_ms domina, repite cambiando solo CPU a 240 MHz en menuconfig. Con SPI a 40 MHz el mínimo teórico por imagen es 23,04 ms. No cambies simultáneamente CPU y SPI.
+Con GCC y PowerShell puedes comprobar el algoritmo sin la placa.
 
-## Comparación con Zynq y RK3566
+~~~powershell
+g++ -std=c++17 -O2 -Wall -Wextra -I Bsp test.cpp -o test.exe
+.\test.exe
+~~~
 
-1. Guarda una misma secuencia RGB565 de 320×240, 640 bytes por fila. Recorta x=40..279 e y=0..239 sin cambiar el orden de bytes. Comprueba igualdad byte a byte frente a la referencia de CPU. test.cpp verifica el recorte con datos sintéticos en PC.
-2. Mide primero memoria a memoria sin LCD. En Zynq compara ARM secuencial con HLS en PL usando AXI DMA para datos y AXI4-Lite para control. Incluye sincronización de caché y transferencias en el tiempo total. Registra por separado los ciclos del núcleo HLS y el intervalo de iniciación obtenido en síntesis.
-3. En PL compara bucle secuencial, PIPELINE II=1 como objetivo y dos píxeles por ciclo si el bus lo permite. Para medir cálculo añade el mismo filtro de luminancia entera en todas las plataformas como ensayo separado.
-4. Repite con la misma pantalla y SPI a 40 MHz. Si usas otra interfaz, publica por separado sus resultados. Registra placa, reloj, compilador, resolución, FPS, tiempo por frame y errores. En FPGA añade LUT, FF, BRAM y DSP.
+La prueba compara las 240 filas con una referencia independiente y comprueba que ningún búfer se reutilice antes de retirar la transferencia simulada. Pasaron ambas profundidades con 4, 8, 12, 16, 24, 30 y 40 filas. El DMA físico y la estabilidad de captura requieren pruebas en placa.
+
+## Repetir la comparación V13–V14
+
+1. Mantén 8 filas en [display_config.hpp](Bsp/display_config.hpp), la misma iluminación, escena, frecuencia y cableado.
+2. Selecciona mode = 2 para V13 o mode = 1 para V14. Compila y graba tras cada cambio.
+3. Guarda al menos tres ventanas por modo, junto con los avisos del controlador y cualquier defecto visible en la imagen.
+4. Compara los FPS y los tiempos de salida. Para medir pérdidas con precisión hará falta instrumentar el controlador.
+
+El siguiente objetivo es repetir el recorte sobre una secuencia común en Zynq y RK3566, midiendo por separado el procesamiento en memoria y la salida a pantalla.
