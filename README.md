@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V41 measured 19.59 FPS with LCD output and frequent capture gaps.** [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27) remains the fastest measured live display configuration at 29.90 FPS.
+> **V42 measured 31.77 FPS with LCD output.** The camera task ran on Core 0 while the benchmark and SPI interrupt ran on Core 1.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -385,6 +385,17 @@ The only source change from V40 was mode 0 to mode 2. Use CONFIG_CAMERA_CORE1=y,
 [Three windows](results/v41-overlap.csv) delivered 1,765 frames in 90.113 s. Of 1,762 intervals, 960 exceeded 50 ms (54.48%). The maximum was 124.486 ms. The driver reported repeated VSYNC overflows despite zero application errors. The LCD output stage averaged about 29.76 ms, including any preemption during that stage.
 
 Each window counted 320 gaps. The [first 16 per window](results/v41-gaps.csv) ended about 93.75 ms apart, roughly three nominal frame periods. This cadence is consistent with 320 events in 30 seconds. Only the first 48 events across the three windows have individual timings. Testing the camera task on Core 0 with all other settings unchanged would isolate the effect of task placement.
+
+### V42 · Separate camera and display work
+
+Use CONFIG_CAMERA_CORE0=y, CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=24576 and CONFIG_FREERTOS_HZ=100 in menuconfig with mode 2, CLKRC 0 and 12.8 MHz requested XCLK. The local build configuration matches these settings. The submitted excerpt has no ELF hash.
+
+| First three windows | FPS | Gaps over 50 ms | Longest interval |
+|---|---:|---:|---:|
+| [V41 Core 1](results/v41-overlap.csv) | 19.59 | 960 / 1,762 | 124.486 ms |
+| [V42 Core 0](results/v42-overlap.csv) | 31.79 | 10 / 2,860 | 93.342 ms |
+
+Across all six V42 windows, 5,722 valid frames arrived in 180.114 measured seconds. The application reported zero errors. [All 22 gaps](results/v42-gaps.csv) lasted 93.320–93.342 ms. Each window had 961 minus twice the gap count in delivered frames. Repeated spacings of approximately 7.59, 1.75 and 15.65 seconds suggest a cycle near 25 seconds. Continuous timestamps are needed to verify it across window boundaries.
 
 ## Reproduce the V13–V14 comparison
 
