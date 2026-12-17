@@ -1,0 +1,17 @@
+rst:0x3 (SW_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+I (813) app_init: ELF file SHA256:  1ddc245cb...
+I (1121) main_task: Returned from app_maiE BOD: Brownout detector was triggered
+rst:0x8 (TG1WDT_SYS_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+I (833) app_init: ELF file SHA256:  1ddc245cb...
+mode,frames,seconds,fps,get_ms,output_ms,errors,max_interval_ms,long_intervals
+camera,976,30.030,32.50,30.766,0.001,0,30.780,0
+cam_hal: EV-VSYNC-OVF
+camera,972,30.030,32.37,30.893,0.001,0,91.692,2
+GAP,1,27.661,91.692
+GAP,2,28.061,91.690
+camera,966,30.030,32.17,31.085,0.001,0,91.694,5
+GAP,1,2.830,91.689
+GAP,2,3.230,91.692
+GAP,3,3.630,91.688
+GAP,4,4.430,91.688
+GAP,5,4.830,91.694

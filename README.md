@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V36-A averaged 32.29 FPS with camera-only capture at 13 MHz requested XCLK.** For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V37 is a Core 1 diagnostic.** A brownout interrupted startup. For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -327,6 +327,12 @@ The printed zero timings are placeholders because no valid frames were delivered
 Mode 0 skips LCD SPI initialization. The reported jumper length was about 10 cm. [Selected window metrics](results/v36a-windows.csv) cover 41 windows and 1,231.234 measured seconds, excluding warm-up. The mean reported FPS was 32.29. The first five windows closely match V34 and are not pooled with it.
 
 [All 130 gaps](results/v36a-gaps.csv) lasted 91.625–91.649 ms. 23 windows had no gaps and 18 had at least one. Of 112 consecutive gap pairs within windows, 96 were 400 ms apart, 3 were 800 ms apart and 13 were 5.630–6.031 s apart. The application reported zero errors despite repeated driver overflow warnings. Timing alone cannot identify the cause. A control run with the LCD physically disconnected can test for electrical effects.
+
+### V37 · Camera task on Core 1
+
+Use menuconfig to select Camera configuration → Camera task pinned to core → CORE1 (CONFIG_CAMERA_CORE1=y). The benchmark also runs on Core 1. Camera-only mode, requested 13 MHz XCLK and CLKRC 0 remain unchanged. The repository defaults still select Core 0.
+
+The [selected log lines](results/v37-diagnostic.txt) show a brownout after camera initialization followed by TG1WDT_SYS_RESET. Both boots used ELF prefix 1ddc245cb. The cause of the voltage dip remains unknown. After restart the firmware delivered 2,914 valid frames in 90.090 s (32.35 FPS), with seven gaps over 50 ms across 2,911 intervals. One VSYNC overflow was visible. Repeat after verifying supply stability before comparing core affinity.
 
 ## Reproduce the V13–V14 comparison
 
