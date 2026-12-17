@@ -23,7 +23,7 @@ esp_err_t init_camera() {
     config.pin_href = HREF_GPIO_NUM;
     config.pin_pclk = PCLK_GPIO_NUM;
 
-    config.xclk_freq_hz = 24000000;
+    config.xclk_freq_hz = 14000000;
     config.ledc_timer = LEDC_TIMER_0;
     config.ledc_channel = LEDC_CHANNEL_0;
     config.pixel_format = PIXFORMAT_RGB565; 
@@ -53,7 +53,7 @@ esp_err_t init_camera() {
                     previous);
 
             int result = s->set_reg(s, CLKRC_REG,
-                                    CLKRC_MASK, 1);
+                                    CLKRC_MASK, 0);
 
             if (result != 0) {
                 ESP_LOGE("CAMERA", "Error modificando CLKRC");
