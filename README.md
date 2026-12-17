@@ -2,7 +2,7 @@
 
 ¿Cuánto tarda la ESP32 en capturar una imagen, recortarla y enviarla a una pantalla SPI? Este proyecto compara dos formas de transferir vídeo RGB565 en una ESP32 clásica de dos núcleos.
 
-**Mejor resultado con pantalla — 24,94 FPS** en modo secuencial (V9). Al solapar copia y DMA (V10), la salida se redujo de 38,28 a 25,01 ms por imagen, pero el sistema entregó 12,51 FPS y aparecieron desbordamientos continuos en la cámara. Optimizar una etapa puede reducir el rendimiento del conjunto.
+**Mejor resultado con pantalla — 24,94 FPS** en modo secuencial (V9 y V14). Al solapar copia y DMA (V10), la salida se redujo de 38,28 a 25,01 ms por imagen, pero el sistema entregó 12,51 FPS y aparecieron desbordamientos continuos en la cámara. Optimizar una etapa puede reducir el rendimiento del conjunto.
 
 [Mediciones CSV](results/measurements.csv) · [Código de captura](Camera/camera.cpp) · [Transferencias](main/stream.hpp) · [Prueba de PC](test.cpp)
 
@@ -46,9 +46,20 @@ Medias de los FPS impresos por el firmware. Cada fila del [CSV](results/measurem
 | V11 | 240 | 1 | QVGA | ISR SPI en núcleo 1 | 12,50 | EOF continuo |
 | V12 | 240 | 1 | QVGA | -O2 y flash blanco apagado | 12,51 | EOF continuo |
 | V13 | 240 | 1 | QVGA | Doble búfer, 8 filas | 12,44 | EOF continuo |
-| V14 | 240 | 1 | QVGA | Serial, 8 filas | Pendiente | Por medir |
+| V14 | 240 | 1 | QVGA | Serial, 8 filas | 24,94 | VSYNC |
 
 QVGA corresponde a 320 × 240 y QQVGA a 160 × 120. Los ensayos QQVGA usaron una validación de tamaño específica y la pantalla desactivada. El código actual requiere QVGA. Las versiones V1–V12 identifican ensayos históricos. La etiqueta [v13](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) conserva la configuración de doble búfer de 8 filas.
+
+### Comparación controlada con bloques de 8 filas
+
+Con CPU a 240 MHz, CLKRC = 1, optimización -O2 e ISR SPI en el núcleo 1, el cambio de profundidad de 2 a 1 recuperó 24,94 FPS.
+
+| Prueba | Ventanas | Espera media (ms) | Salida media (ms) | FPS |
+|---|---:|---:|---:|---:|
+| V13 · solapada | 2 | 55,926 | 24,466 | 12,44 |
+| V14 · secuencial | 3 | 2,332 | 37,755 | 24,94 |
+
+En V14 la salida tardó 13,29 ms más y la espera cayó 53,59 ms. El registro muestra un aviso EV-VSYNC-OVF antes de la primera muestra y ningún EV-EOF-OVF visible. Cada ventana completó 749 imágenes. Queda por determinar por qué el solapamiento afecta a la recepción. El monitor identificó la compilación como d94b474-dirty (ELF 6165fef79…), con cambios locales respecto a V13.
 
 ### Cómo interpretar las medidas
 
