@@ -2,7 +2,9 @@
 
 ¿Cuánto tarda la ESP32 en capturar una imagen, recortarla y enviarla a una pantalla SPI? Este proyecto compara dos formas de transferir vídeo RGB565 en una ESP32 clásica de dos núcleos.
 
-**Mejor resultado con pantalla — 24,94 FPS** en modo secuencial (V9 y V14). Al solapar copia y DMA (V10), la salida se redujo de 38,28 a 25,01 ms por imagen, pero el sistema entregó 12,51 FPS y aparecieron desbordamientos continuos en la cámara. Optimizar una etapa puede reducir el rendimiento del conjunto.
+> **V16 genera una pantalla blanca intencionadamente.** Para ver vídeo real, cambia SYNTHETIC_IMAGE a false en [display_config.hpp](Bsp/display_config.hpp). Para reproducir la mejor configuración secuencial usa [v14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14).
+
+**Mejor resultado con vídeo real en pantalla — 24,94 FPS** en modo secuencial (V9 y V14). Al solapar copia y DMA (V10), la salida se redujo de 38,28 a 25,01 ms por imagen, pero el sistema entregó 12,51 FPS y aparecieron desbordamientos continuos en la cámara. Optimizar una etapa puede reducir el rendimiento del conjunto.
 
 [Mediciones CSV](results/measurements.csv) · [Código de captura](Camera/camera.cpp) · [Transferencias](main/stream.hpp) · [Prueba de PC](test.cpp)
 
@@ -48,6 +50,7 @@ Medias de los FPS impresos por el firmware. Cada fila del [CSV](results/measurem
 | V13 | 240 | 1 | QVGA | Doble búfer, 8 filas | 12,44 | EOF continuo |
 | V14 | 240 | 1 | QVGA | Serial, 8 filas | 24,94 | VSYNC |
 | V15 | 240 | 1 | QVGA | Doble búfer, 4 filas | 12,51 | EOF continuo |
+| V16 | 240 | 1 | QVGA | Doble búfer, 4 filas, blanco sintético | 25,01 | Sin avisos de cámara visibles |
 
 QVGA corresponde a 320 × 240 y QQVGA a 160 × 120. Los ensayos QQVGA usaron una validación de tamaño específica y la pantalla desactivada. El código actual requiere QVGA. Las versiones V1–V12 identifican ensayos históricos. La etiqueta [v13](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) conserva la configuración de doble búfer de 8 filas.
 
@@ -111,7 +114,7 @@ idf.py -p COM5 monitor
 
 ## Prueba de recorte en PC
 
-Con GCC y PowerShell puedes comprobar el algoritmo sin la placa.
+La prueba de recorte requiere SYNTHETIC_IMAGE = false en las versiones que incluyen esta opción. Con GCC y PowerShell puedes comprobar el algoritmo sin la placa.
 
 ~~~powershell
 g++ -std=c++17 -O2 -Wall -Wextra -I Bsp test.cpp -o test.exe
@@ -123,6 +126,17 @@ La prueba compara las 240 filas con una referencia independiente y comprueba que
 ## V15 · Doble búfer con 4 filas
 
 El ELF del ensayo comienza por 5843355df. Las dos ventanas de 30,068 s registraron 376 imágenes cada una, 55,242 ms de espera y 24,723 ms de salida. Con 4, 8 y 16 filas (V15, V13 y V12) persisten los avisos EV-EOF-OVF. Los dos bloques de salida de 4 filas ocupan 3840 bytes en total. Cambiar su tamaño no cambia el búfer DMA de recepción de cámara de 30 720 bytes.
+
+## V16 · Aislar el acceso a la imagen
+
+La cámara sigue capturando en PSRAM. La salida envía el mismo volumen de datos por SPI, pero memset llena el búfer DMA con blanco en vez de copiar píxeles desde el framebuffer. El ELF comienza por d286b1163. Se completaron cuatro ventanas de 751 imágenes en 30,028 s cada una, sin avisos de desbordamiento visibles.
+
+| Prueba | Espera media (ms) | Salida media (ms) | FPS |
+|---|---:|---:|---:|
+| V15 · imagen de cámara | 55,242 | 24,723 | 12,51 |
+| V16 · blanco sintético | 15,510 | 24,466 | 25,01 |
+
+La espera se redujo 39,732 ms, aproximadamente un periodo de captura. La prueba cambia tanto el acceso a memoria como la operación de copia y su temporización. No aísla por sí sola el ancho de banda de la PSRAM. Los FPS de V16 cuentan capturas y envíos de blanco, no imágenes de vídeo visualizadas.
 
 ## Repetir la comparación V13–V14
 

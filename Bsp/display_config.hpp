@@ -8,6 +8,8 @@ namespace DisplayConfig{
 
     constexpr int ROWS_PER_BLOCK = 4;
 
+    constexpr bool SYNTHETIC_IMAGE = true;
+
     constexpr int BYTES_PER_ROW = WIDTH * BYTES_PER_PIXEL;
 
     constexpr int BLOCK_SIZE = BYTES_PER_ROW * ROWS_PER_BLOCK;

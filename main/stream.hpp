@@ -26,7 +26,11 @@ void stream240(const uint8_t* src, int width, int height, uint8_t** buffers,int 
 
             uint8_t* destination = buffers[slot] + r * DisplayConfig::BYTES_PER_ROW;
 
-            memcpy(destination,source,DisplayConfig::BYTES_PER_ROW);
+            if constexpr (DisplayConfig::SYNTHETIC_IMAGE) {
+                memset(destination,0xFF,DisplayConfig::BYTES_PER_ROW);
+            } else {
+                memcpy(destination,source,DisplayConfig::BYTES_PER_ROW);
+            }
         }
         submit(slot);
         ++pending;
