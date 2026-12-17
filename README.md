@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V34 measured 32.29 FPS in camera-only mode at 13 MHz requested XCLK.** For live LCD output, use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V35 is a failed 13.5 MHz capture experiment.** Use [V34](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v34) for 13 MHz capture or [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27) for live LCD output.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -69,6 +69,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V32 | 240 | 0 | 240 × 240 | Camera only, 14 MHz XCLK requested | N/A | FB-SIZE, timeout |
 | V33 | 240 | 0 | 240 × 240 | Camera only, 12 MHz XCLK requested | 29.96 | VSYNC |
 | V34 | 240 | 0 | 240 × 240 | Camera only, 13 MHz XCLK requested | 32.29 | VSYNC |
+| V35 | 240 | 0 | 240 × 240 | Camera only, 13.5 MHz XCLK requested | 0.00 | Repeated VSYNC overflows and timeouts |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -93,7 +94,7 @@ In V14, display output took 13.29 ms longer and the camera wait fell by 53.59 ms
 
 ## Hardware and wiring
 
-The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V28, 20 MHz in V29 and V30, 24 MHz in V31, 14 MHz in V32 and 12 MHz in V33, 13 MHz in V34, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
+The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V28, 20 MHz in V29 and V30, 24 MHz in V31, 14 MHz in V32, 12 MHz in V33, 13 MHz in V34 and 13.5 MHz in V35, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
 
 | LCD signal | ESP32 GPIO |
 |---|---:|
@@ -313,6 +314,12 @@ V31 requested 24 MHz with CLKRC 1, giving the same nominal 12 MHz internal clock
 At 13 MHz requested XCLK and CLKRC 0, [five camera-only windows](results/v34-camera.csv) delivered 4,848 valid frames in 150.150 s. All exceeded 32 FPS. Windows 1 and 4 reached 32.50 FPS with no gaps above 50 ms. LCD throughput at this clock remains untested.
 
 The [16 long intervals](results/v34-gaps.csv) represent 0.33% of 4,843 measured intervals. They lasted 91.625–91.649 ms and occurred in four groups of 5, 4, 3 and 4. Within each group, successive gap ends were 400 ms apart to the nearest millisecond, about 13 nominal frame periods. All five windows satisfy frames + 2 × long_intervals = 976. One EV-VSYNC-OVF appeared after the first summary. The log does not establish a cause. No application errors were counted.
+
+### V35 · No valid frames at 13.5 MHz requested XCLK
+
+Only the requested camera clock changed from V34. With CLKRC 0 and the LCD disabled, [three complete windows](results/v35-diagnostic.csv) recorded 24 application errors and zero valid frames in 96.720 measured seconds. The log shows repeated EV-VSYNC-OVF warnings and capture timeouts roughly 4.03 s apart. Warm-up attempts and the unfinished fourth window are excluded from these totals.
+
+The printed zero timings are placeholders because no valid frames were delivered. No intervals could be measured. This run establishes a failure at this setting, not a universal clock limit. V34 reached 32.29 FPS with occasional gaps at 13 MHz.
 
 ## Reproduce the V13–V14 comparison
 
