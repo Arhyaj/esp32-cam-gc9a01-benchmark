@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V43 measured 31.10 FPS at 12.5 MHz requested XCLK.** [V42](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v42) remains the fastest live LCD run at 31.77 FPS.
+> **V44 measured 29.91 FPS at 12 MHz requested XCLK.** [V42](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v42) remains the throughput reference at 31.77 FPS.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -407,6 +407,10 @@ Use the V42 menuconfig settings above. Only the requested XCLK changed. The oper
 | [V43 at 12.5 MHz](results/v43-overlap.csv) | 5,604 / 180.174 | 31.10 | 15 / 5,598 (0.268%) | 95.524 ms | 24.720 ms |
 
 Both runs reported zero application errors. [V43 gaps](results/v43-gaps.csv) occurred in every window. The lower clock yielded fewer long intervals in this sample, but the longest was slightly longer. Repeat across boots before attributing the difference to XCLK.
+
+### V44 · Live display at 12 MHz
+
+With the V42 menuconfig settings, [four windows](results/v44-overlap.csv) delivered 3,590 frames in 120.040 s with zero application errors. [Seven gaps](results/v44-gaps.csv) exceeded 50 ms across 3,586 intervals. Each lasted 99.409 ms. One EV-VSYNC-OVF appeared before the first result. The first four V42 windows delivered 3,814 frames in 120.076 s with 15 gaps. The shorter gap count at 12 MHz came with lower throughput.
 
 ## Reproduce the V13–V14 comparison
 
