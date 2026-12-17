@@ -5,7 +5,7 @@
 
 // wait() retires the oldest outstanding transfer in FIFO order.
 template<class Submit, class Wait>
-void stream240(const uint8_t* src, int width, int height, uint8_t** buffers,int depth, Submit submit, Wait wait) 
+void stream240(const uint8_t* src, int width, int height, uint8_t** buffers,int depth, const uint8_t* internalImage, Submit submit, Wait wait) 
 {
     const int x0 = (width - DisplayConfig::WIDTH) / 2;
 
@@ -26,10 +26,19 @@ void stream240(const uint8_t* src, int width, int height, uint8_t** buffers,int 
 
             uint8_t* destination = buffers[slot] + r * DisplayConfig::BYTES_PER_ROW;
 
-            if constexpr (DisplayConfig::SYNTHETIC_IMAGE) {
-                memset(destination,0xFF,DisplayConfig::BYTES_PER_ROW);
+            if constexpr (DisplayConfig::INTERNAL_MEMORY_TEST) {
+
+                const uint8_t* internalSource = internalImage + r * DisplayConfig::BYTES_PER_ROW;
+
+                memcpy(destination, internalSource, DisplayConfig::BYTES_PER_ROW);
+
+            } else if constexpr (DisplayConfig::SYNTHETIC_IMAGE) {
+
+                memset(destination, 0xFF, DisplayConfig::BYTES_PER_ROW);
+
             } else {
-                memcpy(destination,source,DisplayConfig::BYTES_PER_ROW);
+
+                memcpy(destination, source,DisplayConfig::BYTES_PER_ROW);
             }
         }
         submit(slot);
