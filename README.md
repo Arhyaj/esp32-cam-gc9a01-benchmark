@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V42 measured 31.77 FPS with LCD output.** The camera task ran on Core 0 while the benchmark and SPI interrupt ran on Core 1.
+> **V43 measured 31.10 FPS at 12.5 MHz requested XCLK.** [V42](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v42) remains the fastest live LCD run at 31.77 FPS.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -396,6 +396,17 @@ Use CONFIG_CAMERA_CORE0=y, CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=24576 and CONFIG_FR
 | [V42 Core 0](results/v42-overlap.csv) | 31.79 | 10 / 2,860 | 93.342 ms |
 
 Across all six V42 windows, 5,722 valid frames arrived in 180.114 measured seconds. The application reported zero errors. [All 22 gaps](results/v42-gaps.csv) lasted 93.320–93.342 ms. Each window had 961 minus twice the gap count in delivered frames. Repeated spacings of approximately 7.59, 1.75 and 15.65 seconds suggest a cycle near 25 seconds. Continuous timestamps are needed to verify it across window boundaries.
+
+### V43 · Reducing XCLK with live LCD output
+
+Use the V42 menuconfig settings above. Only the requested XCLK changed. The operator reported smooth motion on V42. The V43 excerpt contains one EV-VSYNC-OVF before the first result and no ELF hash.
+
+| Six windows each | Frames / seconds | FPS | Gaps over 50 ms | Longest gap | Mean output |
+|---|---:|---:|---:|---:|---:|
+| [V42 at 12.8 MHz](results/v42-overlap.csv) | 5,722 / 180.114 | 31.77 | 22 / 5,716 (0.385%) | 93.342 ms | 24.716 ms |
+| [V43 at 12.5 MHz](results/v43-overlap.csv) | 5,604 / 180.174 | 31.10 | 15 / 5,598 (0.268%) | 95.524 ms | 24.720 ms |
+
+Both runs reported zero application errors. [V43 gaps](results/v43-gaps.csv) occurred in every window. The lower clock yielded fewer long intervals in this sample, but the longest was slightly longer. Repeat across boots before attributing the difference to XCLK.
 
 ## Reproduce the V13–V14 comparison
 
