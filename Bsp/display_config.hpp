@@ -8,9 +8,9 @@ namespace DisplayConfig{
 
     constexpr int ROWS_PER_BLOCK = 4;
 
-    constexpr bool SYNTHETIC_IMAGE = true;
+    constexpr bool SYNTHETIC_IMAGE = false;
 
-    constexpr bool INTERNAL_MEMORY_TEST = true;
+    constexpr bool INTERNAL_MEMORY_TEST = false;
 
     constexpr int BYTES_PER_ROW = WIDTH * BYTES_PER_PIXEL;
 

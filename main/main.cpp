@@ -57,15 +57,15 @@ static void benchmark(void* arg) {
             auto a=esp_timer_get_time();
             auto fb=esp_camera_fb_get();
             auto b=esp_timer_get_time();
-            if (!fb || fb->format!=PIXFORMAT_RGB565 || fb->width!=320 ||
-                fb->height!=240 || fb->len<320*240*2) {
+            if (!fb || fb->format!=PIXFORMAT_RGB565 || fb->width!=DisplayConfig::WIDTH ||
+                fb->height!=DisplayConfig::HEIGHT || fb->len<DisplayConfig::WIDTH*DisplayConfig::HEIGHT*DisplayConfig::BYTES_PER_PIXEL) {
                 ++errors;
                 vTaskDelay(pdMS_TO_TICKS(30));
             } else {
                 if (mode) {
                     lcd.SetWindows(0,0,DisplayConfig::WIDTH-1,DisplayConfig::HEIGHT-1);
                     auto dev=lcd.beginPixels();
-                    stream240(fb->buf,320,240,buf,mode,fb->buf,[&](int i){
+                    stream240(fb->buf,fb->width,fb->height,buf,mode,fb->buf,[&](int i){
                         ESP_ERROR_CHECK(spi_device_queue_trans(dev,&tx[i],portMAX_DELAY));
                     },[&](){
                         spi_transaction_t* done=nullptr;

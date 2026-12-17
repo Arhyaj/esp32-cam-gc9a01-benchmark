@@ -27,7 +27,7 @@ esp_err_t init_camera() {
     config.ledc_timer = LEDC_TIMER_0;
     config.ledc_channel = LEDC_CHANNEL_0;
     config.pixel_format = PIXFORMAT_RGB565; 
-    config.frame_size = FRAMESIZE_QVGA;
+    config.frame_size = FRAMESIZE_240X240;
     
     config.fb_location = CAMERA_FB_IN_PSRAM;
     config.jpeg_quality = 12; 

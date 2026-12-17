@@ -2,9 +2,9 @@
 
 This project measures how fast a dual-core ESP32 can capture RGB565 video, crop each frame, and send it to a round SPI display. It compares sequential transfers with double buffering, which lets the CPU copy the next block while DMA sends the current one.
 
-**Best correctly cropped live video throughput: 24.94 FPS** with sequential transfers (V9 and V14). In V10, overlapping copies and DMA cut display output time from 38.28 to 25.01 ms per frame. Overall throughput fell to 12.51 FPS as the camera driver reported repeated event queue overflows.
+**V21 delivers 24.94 FPS with live 240 × 240 capture and double-buffered SPI output.** Mean output time fell from 37.755 ms in [V14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14) to 24.714 ms in V21 at the same frame rate.
 
-> **V20 deliberately reinterprets 320-pixel camera rows as 240-pixel display rows.** For a correctly cropped image, set both `INTERNAL_MEMORY_TEST` and `SYNTHETIC_IMAGE` to `false` in [display_config.hpp](Bsp/display_config.hpp). To reproduce the best sequential result, use [v14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14).
+> V21 uses square sensor output. Both test flags in [display_config.hpp](Bsp/display_config.hpp) are disabled. The log confirms frame dimensions. Visual quality and field of view still need a separate check.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -12,14 +12,14 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 ~~~mermaid
 flowchart LR
-    A["OV2640<br/>320 × 240 RGB565"] --> B["I2S capture and DMA<br/>Internal SRAM"]
-    B --> C["PSRAM<br/>2 × 153,600 bytes"]
-    C --> D["Center crop<br/>240 × 240"]
+    A["OV2640<br/>240 × 240 RGB565"] --> B["I2S capture and DMA<br/>Internal SRAM"]
+    B --> C["PSRAM<br/>2 × 115,200 bytes"]
+    C --> D["Contiguous rows<br/>480 bytes each"]
     D --> E["SRAM buffers<br/>1 or 2 in use"]
     E --> F["40 MHz SPI DMA<br/>GC9A01"]
 ~~~
 
-Each camera row occupies 640 bytes. The center crop skips the first 80 bytes and copies the next 480. A full display frame contains 115,200 bytes. At 40 MHz, the pixels alone take **23.04 ms** to transmit, before commands and gaps between transfers.
+V21 copies all 480 bytes per camera row. Earlier QVGA tests copied 480 bytes starting 80 bytes into each 640-byte row. Each display frame carries 115,200 bytes. At 40 MHz the theoretical minimum SPI transmission time is **23.04 ms**.
 
 | Mode in [main.cpp](main/main.cpp) | CSV label | Behavior |
 |---|---|---|
@@ -55,8 +55,9 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V18 | 240 | 1 | QVGA | Double buffering, pattern in PSRAM | 24.94 | VSYNC |
 | V19 | 240 | 1 | QVGA | 60 distinct PSRAM blocks, repeated pattern | 25.01 | No camera warnings observed |
 | V20 | 240 | 1 | QVGA | Contiguous camera bytes, incorrect geometry | 25.01 | No camera warnings observed |
+| V21 | 240 | 1 | 240 × 240 | Live square capture, double buffering, 4 rows | 24.94 | VSYNC |
 
-QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. The current code expects QVGA. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
+QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
 ### Controlled comparison with eight-row blocks
 
@@ -184,6 +185,14 @@ The ELF prefix was ad57ab815. V20 passes fb->buf as both source arguments to str
 Each of four 30.028-second windows completed 751 frames at 25.01 FPS. Mean camera wait was 15.273 ms and mean output time was 24.70425 ms. All error counters were zero and the supplied log showed no EOF or VSYNC overflow warnings.
 
 The transfer consumes the first 115,200 bytes of the QVGA frame, equivalent to 180 camera rows. The display interprets them as 240 rows of 240 pixels. This is a throughput control with incorrect geometry. Compared with V15, both the row stride and the starting offset changed. The results do not isolate either factor or establish a cache mechanism.
+
+### V21 · Square sensor output with double buffering
+
+The OV2640 delivered 240 × 240 RGB565 frames (ELF prefix 4a02fb94c). Each of the four 30.028-second windows completed 749 frames. The mean camera wait was 15.373 ms and mean display output took 24.714 ms. The log showed one EV-VSYNC-OVF before the first measurement, no visible EOF overflows and zero invalid frames counted by the application.
+
+Compared with V14, the output stage took 13.041 ms less per frame (34.5%). Capture dimensions, block size and queue depth all changed. To isolate queue depth, repeat V21 with mode set to 1 and leave all other settings unchanged.
+
+The two camera frame buffers now use 230,400 bytes in total, down from 307,200 bytes in QVGA. The separate 115,200-byte test allocation is still present. The MEMORY diagnostic describes that allocation, not either camera buffer.
 
 ## Reproduce the V13–V14 comparison
 
