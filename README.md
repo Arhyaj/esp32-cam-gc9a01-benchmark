@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V37 is a Core 1 diagnostic.** A brownout interrupted startup. For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V37 averaged 32.35 FPS on Core 1.** The retest recorded 34 gaps over 50 ms. For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -333,6 +333,17 @@ Mode 0 skips LCD SPI initialization. The reported jumper length was about 10 cm.
 Use menuconfig to select Camera configuration → Camera task pinned to core → CORE1 (CONFIG_CAMERA_CORE1=y). The benchmark also runs on Core 1. Camera-only mode, requested 13 MHz XCLK and CLKRC 0 remain unchanged. The repository defaults still select Core 0.
 
 The [selected log lines](results/v37-diagnostic.txt) show a brownout after camera initialization followed by TG1WDT_SYS_RESET. Both boots used ELF prefix 1ddc245cb. The cause of the voltage dip remains unknown. After restart the firmware delivered 2,914 valid frames in 90.090 s (32.35 FPS), with seven gaps over 50 ms across 2,911 intervals. One VSYNC overflow was visible. Repeat after verifying supply stability before comparing core affinity.
+
+#### V37 retest
+
+The [15 new windows](results/v37-camera.csv) contain 14,572 frames in 450.450 s with zero application errors. One EV-VSYNC-OVF was visible. The earlier startup diagnostic is excluded.
+
+| First 15 windows | FPS | Gaps over 50 ms | Windows with gaps |
+|---|---:|---:|---|
+| [V36-A Core 0](results/v36a-windows.csv) | 32.30 | 44 | 2, 3, 5, 7, 8, 10, 13, 15 |
+| [V37 Core 1](results/v37-gaps.csv) | 32.35 | 34 | 2, 3, 5, 7, 8, 10, 13, 15 |
+
+The two runs differ in gap count but share the same affected windows. On Core 1, 22 of 26 within-window gap spacings were 400 ms. A single pair of runs cannot establish a causal effect of task placement.
 
 ## Reproduce the V13–V14 comparison
 
