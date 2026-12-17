@@ -2,9 +2,9 @@
 
 This project measures how fast a dual-core ESP32 can capture RGB565 video, crop each frame, and send it to a round SPI display. It compares sequential transfers with double buffering, which lets the CPU copy the next block while DMA sends the current one.
 
-**V21 delivers 24.94 FPS with live 240 × 240 capture and double-buffered SPI output.** Mean output time fell from 37.755 ms in [V14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14) to 24.714 ms in V21 at the same frame rate.
+**Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> V21 uses square sensor output. Both test flags in [display_config.hpp](Bsp/display_config.hpp) are disabled. The log confirms frame dimensions. Visual quality and field of view still need a separate check.
+> V22 runs in sequential mode. Set `mode = 2` in [main.cpp](main/main.cpp) to reproduce V21. Keep both test flags disabled in [display_config.hpp](Bsp/display_config.hpp). The operator reported smooth motion and good image quality on V21.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -56,6 +56,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V19 | 240 | 1 | QVGA | 60 distinct PSRAM blocks, repeated pattern | 25.01 | No camera warnings observed |
 | V20 | 240 | 1 | QVGA | Contiguous camera bytes, incorrect geometry | 25.01 | No camera warnings observed |
 | V21 | 240 | 1 | 240 × 240 | Live square capture, double buffering, 4 rows | 24.94 | VSYNC |
+| V22 | 240 | 1 | 240 × 240 | Live square capture, sequential, 4 rows | 24.94 | VSYNC |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -190,9 +191,20 @@ The transfer consumes the first 115,200 bytes of the QVGA frame, equivalent to 1
 
 The OV2640 delivered 240 × 240 RGB565 frames (ELF prefix 4a02fb94c). Each of the four 30.028-second windows completed 749 frames. The mean camera wait was 15.373 ms and mean display output took 24.714 ms. The log showed one EV-VSYNC-OVF before the first measurement, no visible EOF overflows and zero invalid frames counted by the application.
 
-Compared with V14, the output stage took 13.041 ms less per frame (34.5%). Capture dimensions, block size and queue depth all changed. To isolate queue depth, repeat V21 with mode set to 1 and leave all other settings unchanged.
+Compared with V14, the output stage took 13.041 ms less per frame (34.5%). Capture dimensions, block size and queue depth all changed. V22 isolates queue depth.
 
 The two camera frame buffers now use 230,400 bytes in total, down from 307,200 bytes in QVGA. The separate 115,200-byte test allocation is still present. The MEMORY diagnostic describes that allocation, not either camera buffer.
+
+### V22 · Sequential control for V21
+
+The only firmware change was the number of outstanding SPI transfers allowed by the application. Both runs used a 240 MHz CPU, 40 MHz SPI, CLKRC = 1, and 60 blocks of 1,920 bytes per frame.
+
+| Run | Mean camera wait (ms) | Mean output (ms) | Frames per window | FPS |
+|---|---:|---:|---:|---:|
+| V22 · Sequential | 3.707 | 36.378 | 749 | 24.94 |
+| V21 · Overlapped | 15.373 | 24.714 | 749 | 24.94 |
+
+Each run covered four consecutive windows. Overlap saved 11.664 ms per frame in the output stage (1.472× speedup). Camera wait increased by about 11.666 ms, leaving overall throughput unchanged at the reported precision. Wait time does not measure idle CPU time. Both logs showed one EV-VSYNC-OVF before the first sample, no visible EOF overflows and zero application errors. V22 ELF prefix was f247d4e13.
 
 ## Reproduce the V13–V14 comparison
 
