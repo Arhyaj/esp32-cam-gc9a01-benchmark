@@ -28,7 +28,9 @@ void stream240(const uint8_t* src, int width, int height, uint8_t** buffers,int 
 
             if constexpr (DisplayConfig::INTERNAL_MEMORY_TEST) {
 
-                const uint8_t* internalSource = internalImage + r * DisplayConfig::BYTES_PER_ROW;
+                const int blockIndex = i % DisplayConfig::TEST_BLOCKS;
+
+                const uint8_t* internalSource = internalImage + blockIndex * DisplayConfig::BLOCK_SIZE + r * DisplayConfig::BYTES_PER_ROW;
 
                 memcpy(destination, internalSource, DisplayConfig::BYTES_PER_ROW);
 

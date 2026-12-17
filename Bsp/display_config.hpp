@@ -18,8 +18,15 @@ namespace DisplayConfig{
 
     constexpr int BLOCK_COUNT = HEIGHT / ROWS_PER_BLOCK;
 
+    constexpr int TEST_BLOCKS = BLOCK_COUNT;
+
+    constexpr int TEST_BUFFER_SIZE = BLOCK_SIZE * TEST_BLOCKS;
+
+    static_assert(TEST_BLOCKS > 0);
+
+    static_assert(TEST_BLOCKS <= BLOCK_COUNT);
+
     static_assert(ROWS_PER_BLOCK > 0);
 
-    static_assert(HEIGHT % ROWS_PER_BLOCK == 0,
-                  "Invalid block size");
+    static_assert(HEIGHT % ROWS_PER_BLOCK == 0, "Invalid block size");
 }
