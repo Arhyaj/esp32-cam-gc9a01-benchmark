@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V26 is a sequential capture diagnostic.** The first run had incomplete frames. [V25](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v25) measured 19.87 FPS in sequential mode. [V24](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v24) reached 29.86 FPS with a requested 24 MHz camera clock. Both test flags in [display_config.hpp](Bsp/display_config.hpp) remain disabled. The operator reported smooth motion and good image quality on V21. V24 still needs visual confirmation.
+> **V26 is a sequential capture diagnostic.** The first run had incomplete frames. The retest reached 19.49 FPS. [V25](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v25) measured 19.87 FPS in sequential mode. [V24](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v24) reached 29.86 FPS with a requested 24 MHz camera clock. Both test flags in [display_config.hpp](Bsp/display_config.hpp) remain disabled. The operator reported smooth motion and good image quality on V21. V24 still needs visual confirmation.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -241,7 +241,9 @@ Overlapping preparation and SPI transfer increased throughput by 50.3%. Sequenti
 
 [Diagnostic sample](results/v26-diagnostic.csv) · ELF SHA-256 prefix `4103d1356`. V26 adds capture timestamp intervals to V25. The first boot produced repeated FB-SIZE warnings and capture timeouts. The driver expected 115,200 bytes per RGB565 frame and reported short frames including 103,680 bytes.
 
-Only three frames passed validation in 32.770 s. Both intervals exceeded 50 ms and the longest was 7,406.323 ms. Seven application errors occurred in that window. The get_ms average includes successful calls only. This failed run is excluded from throughput comparisons. Repeat after a power cycle with the same binary before changing the requested clock.
+Only three frames passed validation in 32.770 s. Both intervals exceeded 50 ms and the longest was 7,406.323 ms. Seven application errors occurred in that window. The get_ms average includes successful calls only. This failed run is excluded from throughput comparisons.
+
+The [sequential retest](results/v26-retest.csv) delivered 2,341 valid frames in 120.109 s (19.49 FPS) with zero application errors. One EV-VSYNC-OVF appeared before the first result. Each window uses its first valid frame as a reference, leaving 2,337 intervals across four windows. Of these, 1,196 (51.18%) exceeded 50 ms. The longest lasted 132.711 ms. These counts describe gaps between delivered frames. They do not measure the number of dropped frames or explain the initial failure.
 
 ## Reproduce the V13–V14 comparison
 
