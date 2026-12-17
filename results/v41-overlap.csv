@@ -1,0 +1,4 @@
+window,mode,frames,seconds,fps,get_ms,output_ms,errors,max_interval_ms,long_intervals
+1,overlap,592,30.013,19.73,20.968,29.726,0,93.715,320
+2,overlap,588,30.050,19.57,21.344,29.760,0,124.486,320
+3,overlap,585,30.050,19.47,21.582,29.784,0,124.486,320

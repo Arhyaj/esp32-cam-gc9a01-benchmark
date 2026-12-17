@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V40 measured 32.01 FPS in camera-only mode with zero gaps over 50 ms across 9,600 measured intervals.** For live LCD output use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V41 measured 19.59 FPS with LCD output and frequent capture gaps.** [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27) remains the fastest measured live display configuration at 29.90 FPS.
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -377,6 +377,14 @@ To reproduce, set CONFIG_FREERTOS_HZ=100, CONFIG_CAMERA_CORE1=y and CONFIG_CAMER
 | [V40](results/v40-camera.csv) | 12.8 MHz | 32.01 | 0 / 7,680 | 31.254 ms |
 
 All ten V40 windows delivered 961 valid frames each, totaling 9,610 in 300.190 measured seconds. No application errors or driver warnings appeared in the excerpt. Each window uses the first frame as its reference. Warm-up and time between windows are excluded. This test does not measure LCD output or establish repeatability across boots.
+
+### V41 · LCD output with the camera task on Core 1
+
+The only source change from V40 was mode 0 to mode 2. Use CONFIG_CAMERA_CORE1=y, CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=24576 and CONFIG_FREERTOS_HZ=100 in menuconfig. The benchmark task and SPI interrupt also use Core 1. The submitted excerpt has no ELF hash.
+
+[Three windows](results/v41-overlap.csv) delivered 1,765 frames in 90.113 s. Of 1,762 intervals, 960 exceeded 50 ms (54.48%). The maximum was 124.486 ms. The driver reported repeated VSYNC overflows despite zero application errors. The LCD output stage averaged about 29.76 ms, including any preemption during that stage.
+
+Each window counted 320 gaps. The [first 16 per window](results/v41-gaps.csv) ended about 93.75 ms apart, roughly three nominal frame periods. This cadence is consistent with 320 events in 30 seconds. Only the first 48 events across the three windows have individual timings. Testing the camera task on Core 0 with all other settings unchanged would isolate the effect of task placement.
 
 ## Reproduce the V13–V14 comparison
 
