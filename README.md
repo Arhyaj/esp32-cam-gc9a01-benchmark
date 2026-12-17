@@ -4,7 +4,7 @@ This project measures how fast a dual-core ESP32 can capture RGB565 video, crop 
 
 **Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
 
-> **V29 measures camera-only capture at 20 MHz requested XCLK (24.93 FPS).** For live LCD output at 29.90 FPS, use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
+> **V30 measures camera-only capture at 20 MHz requested XCLK (25.01 FPS).** For live LCD output at 29.90 FPS, use [V27](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v27).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -52,6 +52,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V15 | 240 | 1 | QVGA | Double buffering, 4 rows | 12.51 | Repeated EOF |
 | V16 | 240 | 1 | QVGA | Double buffering, 4 rows, solid white | 25.01 | No camera warnings observed |
 | V17 | 240 | 1 | QVGA | Double buffering, pattern in SRAM | 24.93 | VSYNC |
+| V30 | 240 | 1 | 240 × 240 | Camera only with gap logging | 25.01 | None observed |
 | V18 | 240 | 1 | QVGA | Double buffering, pattern in PSRAM | 24.94 | VSYNC |
 | V19 | 240 | 1 | QVGA | 60 distinct PSRAM blocks, repeated pattern | 25.01 | No camera warnings observed |
 | V20 | 240 | 1 | QVGA | Contiguous camera bytes, incorrect geometry | 25.01 | No camera warnings observed |
@@ -64,6 +65,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V27 | 240 | 1 | 240 × 240 | Overlap with timestamps | 29.90 | VSYNC |
 | V28 | 240 | 1 | 240 × 240 | Camera only with timestamps | 29.84 | VSYNC |
 | V29 | 240 | 1 | 240 × 240 | Camera only, 20 MHz XCLK requested | 24.93 | VSYNC |
+| V30 | 240 | 1 | 240 × 240 | Camera only with gap logging | 25.01 | None observed |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. V21 expects 240 × 240 frames. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -88,7 +90,7 @@ In V14, display output took 13.29 ms longer and the camera wait fell by 53.59 ms
 
 ## Hardware and wiring
 
-The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V28 and 20 MHz again in V29, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
+The test setup uses an ESP32-D0WD-V3, an OV2640 with XCLK set to 20 MHz through V23 and 24 MHz from V24 through V28 and 20 MHz again in V29 and V30, 2 MB of PSRAM at 40 MHz, and a 240 × 240 GC9A01 LCD. See the [camera pin map](Camera/camera.h) and [display initialization](Bsp/screen.cpp).
 
 | LCD signal | ESP32 GPIO |
 |---|---:|
@@ -276,6 +278,12 @@ Only the requested XCLK changed. Both runs used mode 0 and CLKRC 0x01.
 | [V29](results/v29-camera.csv) | 20 MHz | 3,743 / 150.140 | 24.93 | 6 / 3,738 (0.16%) | 119.289 ms |
 
 Every window still contained a long gap. Both maxima span approximately three nominal frame periods. With only 15 long gaps across two runs, the difference in rates is inconclusive. V29 logged one visible EV-VSYNC-OVF before the first result and zero application errors. Recording each gap and its position within the window would help test whether the pauses recur at a consistent point.
+
+### V30 · Logging individual gaps
+
+After each summary, the firmware prints up to 16 lines in the form GAP,index,end_seconds,duration_ms for intervals strictly over 50 ms. The index starts at 1 per window. The summary counts all qualifying intervals.
+
+The [four reported windows](results/v30-camera.csv) covered 120.112 measured seconds and 3,004 valid frames. None of the 3,000 within-window intervals exceeded 50 ms. The maximum was 40.010 ms, so no GAP lines were expected. This run did not exercise the positive logging path or establish that the pauses observed in V29 had been resolved.
 
 ## Reproduce the V13–V14 comparison
 

@@ -54,6 +54,8 @@ static void benchmark(void* arg) {
         int64_t previousTimestamp = 0;
         int64_t maxInterval = 0;
         int longIntervals = 0;
+        int64_t gapTimeUs[16] = {};
+        int64_t gapDurationUs[16] = {};
         int64_t start=esp_timer_get_time(), get=0, out=0;
         bool warm=true;
         while (true) {
@@ -73,8 +75,13 @@ static void benchmark(void* arg) {
                     if (interval > maxInterval)
                         maxInterval = interval;
 
-                    if (interval > 50000)
+                    if (interval > 50000) {
+                        if (longIntervals < 16) {
+                            gapTimeUs[longIntervals] = timestamp - start;
+                            gapDurationUs[longIntervals] = interval;
+                        }
                         ++longIntervals;
+                    }
                 }
 
                 if (!warm)
@@ -109,6 +116,12 @@ static void benchmark(void* arg) {
                         errors,
                         maxInterval / 1000.0,
                         longIntervals);
+                for (int i = 0; i < longIntervals && i < 16; ++i) {
+                    printf("GAP,%d,%.3f,%.3f\n",
+                           i + 1,
+                           gapTimeUs[i] / 1000000.0,
+                           gapDurationUs[i] / 1000.0);
+                }
                 break;
             }
         }
