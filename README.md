@@ -2,9 +2,9 @@
 
 This project measures how fast a dual-core ESP32 can capture RGB565 video, crop each frame, and send it to a round SPI display. It compares sequential transfers with double buffering, which lets the CPU copy the next block while DMA sends the current one.
 
-**Best live video throughput: 24.94 FPS** with sequential transfers (V9 and V14). In V10, overlapping copies and DMA cut display output time from 38.28 to 25.01 ms per frame. Overall throughput fell to 12.51 FPS as the camera driver reported repeated event queue overflows.
+**Best correctly cropped live video throughput: 24.94 FPS** with sequential transfers (V9 and V14). In V10, overlapping copies and DMA cut display output time from 38.28 to 25.01 ms per frame. Overall throughput fell to 12.51 FPS as the camera driver reported repeated event queue overflows.
 
-> **V19 displays a repeating pattern stored in 60 separate PSRAM blocks.** For live video, set both `INTERNAL_MEMORY_TEST` and `SYNTHETIC_IMAGE` to `false` in [display_config.hpp](Bsp/display_config.hpp). To reproduce the best sequential result, use [v14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14).
+> **V20 deliberately reinterprets 320-pixel camera rows as 240-pixel display rows.** For a correctly cropped image, set both `INTERNAL_MEMORY_TEST` and `SYNTHETIC_IMAGE` to `false` in [display_config.hpp](Bsp/display_config.hpp). To reproduce the best sequential result, use [v14](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v14).
 
 [Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
@@ -54,6 +54,7 @@ FPS values are averages of the readings printed by the firmware. Each [CSV row](
 | V17 | 240 | 1 | QVGA | Double buffering, pattern in SRAM | 24.93 | VSYNC |
 | V18 | 240 | 1 | QVGA | Double buffering, pattern in PSRAM | 24.94 | VSYNC |
 | V19 | 240 | 1 | QVGA | 60 distinct PSRAM blocks, repeated pattern | 25.01 | No camera warnings observed |
+| V20 | 240 | 1 | QVGA | Contiguous camera bytes, incorrect geometry | 25.01 | No camera warnings observed |
 
 QVGA is 320 × 240 and QQVGA is 160 × 120. The QQVGA runs used a separate frame size check with display output disabled. The current code expects QVGA. V1–V12 refer to historical experiments. The [v13 tag](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v13) preserves the eight-row double-buffered configuration.
 
@@ -172,9 +173,17 @@ The board confirmed a 115,200-byte allocation at 0x3f84be04 (ELF prefix 3bd4a8fc
 | V18 | One repeated block | 1,920 | 15.369 | 24.715 | 24.94 |
 | V19 | 60 consecutive blocks | 115,200 | 15.2615 | 24.717 | 25.01 |
 
-All four V19 windows completed 751 cycles in 30.028 seconds each. No camera overflows were visible in the supplied log. The 25.01 FPS figure describes capture with synthetic display output. The best measured live video result remains 24.94 FPS.
+All four V19 windows completed 751 cycles in 30.028 seconds each. No camera overflows were visible in the supplied log. The 25.01 FPS figure describes capture with synthetic display output. The best correctly cropped live video result remains 24.94 FPS.
 
-Increasing the working set by a factor of 60 did not reproduce V15's slowdown. V15 reads 480 bytes per row at a 640-byte stride from a camera frame buffer, whereas V19 reads consecutive bytes from a separate allocation. A useful control is to keep V19's contiguous access pattern and switch the input pointer to the camera frame buffer.
+Increasing the working set by a factor of 60 did not reproduce V15's slowdown. V15 reads 480 bytes per row at a 640-byte stride from a camera frame buffer, whereas V19 reads consecutive bytes from a separate allocation. V20 tests the latter access pattern on the camera buffer itself.
+
+### V20 · Contiguous reads from the live camera buffer
+
+The ELF prefix was ad57ab815. V20 passes fb->buf as both source arguments to stream240. The MEMORY log still describes the separate 115,200-byte test allocation, which remains allocated but no longer supplies the display pixels.
+
+Each of four 30.028-second windows completed 751 frames at 25.01 FPS. Mean camera wait was 15.273 ms and mean output time was 24.70425 ms. All error counters were zero and the supplied log showed no EOF or VSYNC overflow warnings.
+
+The transfer consumes the first 115,200 bytes of the QVGA frame, equivalent to 180 camera rows. The display interprets them as 240 rows of 240 pixels. This is a throughput control with incorrect geometry. Compared with V15, both the row stride and the starting offset changed. The results do not isolate either factor or establish a cache mechanism.
 
 ## Reproduce the V13–V14 comparison
 

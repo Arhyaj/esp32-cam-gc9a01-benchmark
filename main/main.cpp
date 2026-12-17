@@ -65,7 +65,7 @@ static void benchmark(void* arg) {
                 if (mode) {
                     lcd.SetWindows(0,0,DisplayConfig::WIDTH-1,DisplayConfig::HEIGHT-1);
                     auto dev=lcd.beginPixels();
-                    stream240(fb->buf,320,240,buf,mode,internalImage,[&](int i){
+                    stream240(fb->buf,320,240,buf,mode,fb->buf,[&](int i){
                         ESP_ERROR_CHECK(spi_device_queue_trans(dev,&tx[i],portMAX_DELAY));
                     },[&](){
                         spi_transaction_t* done=nullptr;
