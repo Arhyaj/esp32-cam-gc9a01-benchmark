@@ -1,12 +1,31 @@
 # ESP32-CAM · OV2640 → GC9A01
 
-This project measures how fast a dual-core ESP32 can capture RGB565 video, crop each frame, and send it to a round SPI display. It compares sequential transfers with double buffering, which lets the CPU copy the next block while DMA sends the current one.
+**31.77 FPS with live LCD output** on a classic dual-core ESP32. This repository documents the experiments from V1 through V44. The final firmware restores the V42 video path and its build settings. The OV2640 supplies native 240 × 240 RGB565 frames. The CPU prepares four rows at a time while SPI DMA sends the previous block.
 
-**Double buffering cut LCD output time by 32.06% at 24.94 FPS.** With 240 × 240 RGB565 capture and four-row blocks, [V21](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v21) completed output in 24.714 ms versus 36.378 ms for sequential V22. Both modes delivered the same measured frame rate.
+## Results at a glance
 
-> **V44 measured 29.91 FPS at 12 MHz requested XCLK.** [V42](https://github.com/Arhyaj/esp32-cam-gc9a01-benchmark/tree/v42) remains the throughput reference at 31.77 FPS.
+| Test on hardware | FPS | What it measures |
+|---|---:|---|
+| [V1](results/measurements.csv) | 12.51 | Initial sequential pipeline with QVGA capture |
+| [V26 retest](results/v26-retest.csv) | 19.49 | Sequential output at 24 MHz requested XCLK |
+| [V27](results/v27-overlap.csv) | 29.90 | Overlapped output at the same requested clock |
+| [V40](results/v40-camera.csv) | 32.01 | Camera only, no LCD work |
+| [V41](results/v41-overlap.csv) | 19.59 | Camera task and display work on Core 1 |
+| **[V42](results/v42-overlap.csv)** | **31.77** | Camera task on Core 0, display work on Core 1 |
+| [V43](results/v43-overlap.csv) | 31.10 | Lower clock, 15 long gaps over six windows |
+| [V44](results/v44-overlap.csv) | 29.91 | Lower clock, 7 long gaps over four windows |
 
-[Raw measurements](results/measurements.csv) · [Camera setup](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
+### What changed
+
+- **2.54× the initial throughput** across the full sequence of clock, geometry and software changes. This comparison combines several variables.
+- **53.4% higher throughput** from V26 to V27 with overlapping preparation and transfer. The sensor can capture concurrently even in the sequential output test.
+- **62.3% higher throughput** after separating the camera task from LCD work in V42, comparing the first three windows of V41 and V42.
+
+### Why V42 is the reference
+
+The operator reported smooth motion. The six measured windows delivered 5,722 valid frames in 180.114 s with zero application errors. [22 of 5,716 capture intervals](results/v42-gaps.csv) exceeded 50 ms (0.385%). The longest was 93.342 ms. V43 and V44 reduced the observed gap rate at lower throughput. The benchmark measures completed application cycles and camera timestamps. It cannot certify lossless capture or measure optical LCD latency.
+
+[All datasets](results/) · [Camera settings](Camera/camera.cpp) · [Transfer loop](main/stream.hpp) · [Host test](test.cpp)
 
 ## Live video pipeline
 
@@ -118,7 +137,7 @@ cd esp32-cam-gc9a01-benchmark
 idf.py build
 ~~~
 
-In VS Code, open the project root with the Espressif extension. On a fresh clone, [sdkconfig.defaults](sdkconfig.defaults) enables PSRAM, a 240 MHz CPU clock, and `-O2`. If you already have an `sdkconfig`, check the settings with `idf.py menuconfig`. The board has 4 MB of flash and the firmware header specifies 2 MB, which triggers a boot warning.
+In VS Code, open the project root with the Espressif extension. On a fresh clone, [sdkconfig.defaults](sdkconfig.defaults) enables PSRAM, a 240 MHz CPU clock, `-O2`, camera Core 0, a 24,576-byte DMA limit and a 100 Hz FreeRTOS tick. If you already have an `sdkconfig`, check the settings with `idf.py menuconfig`. The board has 4 MB of flash and the firmware header specifies 2 MB, which triggers a boot warning.
 
 For the USB-to-serial adapter used here, connect GPIO0 to GND and press RST to enter the bootloader. Replace COM5 with your local port.
 
@@ -134,17 +153,14 @@ idf.py -p COM5 monitor
 
 ## Run the crop test on a PC
 
-The current `test.cpp` targets V15. It still needs the extra `stream240` argument introduced in V17 and a reference for the synthetic pattern. To run the original test with GCC and PowerShell, extract V15 into a separate directory.
+From the repository root with GCC and PowerShell, run the following.
 
 ~~~powershell
-git archive v15 -o v15-test.zip
-Expand-Archive v15-test.zip v15-test
-cd v15-test
 g++ -std=c++17 -O2 -Wall -Wextra -I Bsp test.cpp -o test.exe
 .\test.exe
 ~~~
 
-The test compares all 240 rows against an independent reference and checks that each simulated transfer finishes before its buffer is reused. Both queue depths passed with 4, 8, 12, 16, 24, 30, and 40 rows per block. Physical DMA behavior and capture stability require on-board tests.
+The test compares all 240 rows against an independent reference and checks that each simulated transfer finishes before its buffer is reused. The final four-row configuration passed for native 240 × 240 and center-cropped 320 × 240 input at both queue depths. Physical DMA behavior and capture stability require on-board tests.
 
 ## Memory access experiments
 
@@ -347,7 +363,7 @@ The two runs differ in gap count but share the same affected windows. On Core 1,
 
 ### V38 · Six-row DMA blocks
 
-For this test select CONFIG_CAMERA_CORE1=y and CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=24576 in menuconfig. The checked-in defaults do not reproduce those settings automatically. The boot log matches ELF prefix a79e3a423. Camera-only mode used a requested 13 MHz XCLK and CLKRC 0.
+For this test select CONFIG_CAMERA_CORE1=y and CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=24576 in menuconfig. The final defaults select Core 0, so set Core 1 explicitly for this historical test. The boot log matches ELF prefix a79e3a423. Camera-only mode used a requested 13 MHz XCLK and CLKRC 0.
 
 | First eight windows | Effective DMA bytes | Rows per half | Frames / seconds | FPS | Gaps over 50 ms | Maximum (ms) |
 |---|---:|---:|---:|---:|---:|---:|
